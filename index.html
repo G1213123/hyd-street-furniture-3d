@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HyD Section 2 — Street Furniture 3D Studio &amp; Stocktake</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-badge">HyD</div>
+          <div>
+            <h1>Street Furniture 3D Studio</h1>
+            <p class="subtitle">Hong Kong Highways Department · Section 2 Standard Drawings</p>
+          </div>
+        </div>
+
+        <nav class="view-tabs" aria-label="Primary View">
+          <button id="tab-viewer" class="tab-btn active" type="button">3D Parametric Viewer</button>
+          <button id="tab-stocktake" class="tab-btn" type="button">Section 2 Stocktake (171 Drawings)</button>
+        </nav>
+
+        <div class="export-bar" id="export-bar">
+          <span class="export-label">Export 3D:</span>
+          <button class="btn-export" data-format="glb" type="button">.GLB</button>
+          <button class="btn-export" data-format="gltf" type="button">.GLTF</button>
+          <button class="btn-export" data-format="obj" type="button">.OBJ</button>
+          <button class="btn-export" data-format="stl" type="button">.STL</button>
+        </div>
+      </header>
+
+      <!-- 3D STUDIO VIEW -->
+      <main id="view-viewer" class="workspace">
+        <aside class="sidebar-left">
+          <div class="panel-header">
+            <h2>Parametric Models</h2>
+            <span class="pill" id="model-count-pill">12 Models</span>
+          </div>
+          <div class="search-wrap">
+            <input id="model-search" type="search" placeholder="Filter drawing no. or name..." />
+          </div>
+          <div id="model-list" class="model-list"></div>
+        </aside>
+
+        <section class="viewport-wrap">
+          <div id="canvas-container" class="canvas-container"></div>
+
+          <div id="hover-tooltip" class="hover-tooltip hidden" role="status" aria-live="polite">
+            <div class="ht-label" id="ht-label"></div>
+            <div class="ht-meta" id="ht-meta"></div>
+          </div>
+
+          <div id="element-tooltip" class="element-tooltip hidden" role="dialog" aria-label="Selected Element Details">
+            <div class="et-head">
+              <span class="et-badge">SELECTED ELEMENT</span>
+              <button id="et-close" class="et-close" type="button" title="Deselect (Esc)">×</button>
+            </div>
+            <div class="et-title" id="et-title"></div>
+            <div class="et-grid">
+              <span class="et-k">Dimensions</span>
+              <span class="et-v et-mono" id="et-dims"></span>
+              <span class="et-k">Material</span>
+              <span class="et-v" id="et-mat"></span>
+            </div>
+          </div>
+
+          <div id="context-menu" class="context-menu hidden" role="menu" aria-label="Element Actions">
+            <div class="cm-header">
+              <div class="cm-title" id="cm-title"></div>
+              <div class="cm-sub" id="cm-sub"></div>
+            </div>
+            <button id="cm-hide-one" class="cm-item" type="button" role="menuitem">Hide This Element</button>
+            <button id="cm-hide-type" class="cm-item" type="button" role="menuitem">Hide All Like This</button>
+            <button id="cm-show-all" class="cm-item cm-divider hidden" type="button" role="menuitem">Show All Hidden</button>
+          </div>
+
+          <div class="viewport-toolbar">
+            <div class="btn-group">
+              <button class="vp-btn" data-cam="iso" type="button">Iso</button>
+              <button class="vp-btn" data-cam="front" type="button">Front</button>
+              <button class="vp-btn" data-cam="side" type="button">Side</button>
+              <button class="vp-btn" data-cam="top" type="button">Top</button>
+            </div>
+            <div class="btn-group">
+              <button id="toggle-footings" class="vp-btn active" type="button">Footings</button>
+              <button id="toggle-roadside" class="vp-btn" type="button">HK Roadside</button>
+              <button id="toggle-bbox" class="vp-btn" type="button">BBox</button>
+              <button id="toggle-wireframe" class="vp-btn" type="button">Wireframe</button>
+              <button id="show-all-btn" class="vp-btn" type="button" disabled title="Show all hidden elements">Show All</button>
+              <label class="toolbar-slider-wrap" title="Adjust concrete opacity (0–100%) to inspect internal A393 reinforcement">
+                <span>Concrete</span>
+                <input id="concrete-opacity" class="toolbar-slider" type="range" min="0" max="100" step="5" value="100" />
+                <span id="concrete-opacity-val" class="toolbar-slider-val">100%</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="viewport-hud">
+            <div class="hud-left">
+              <span class="hud-code" id="hud-code">H 2130I</span>
+              <strong class="hud-title" id="hud-title">Type 2 Railing</strong>
+              <span class="hud-summary" id="hud-summary"></span>
+            </div>
+            <div class="hud-right">
+              <div class="dim-chip" id="hud-dims">L 3040 × W 40 × H 1000 mm</div>
+              <a id="hud-pdf-link" class="pdf-link" href="#" target="_blank" rel="noopener">Official HyD PDF ↗</a>
+            </div>
+          </div>
+        </section>
+
+        <aside class="sidebar-right">
+          <div class="panel-header">
+            <h2>Parameters &amp; Specs</h2>
+            <button id="reset-params-btn" class="btn-text" type="button">Reset</button>
+          </div>
+          <div class="inspector-scroll">
+            <p id="model-desc" class="model-desc"></p>
+            <div id="param-controls" class="param-controls"></div>
+
+            <div class="spec-card">
+              <h3>HyD Standard Specification</h3>
+              <dl id="spec-list" class="spec-list"></dl>
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      <!-- SECTION 2 STOCKTAKE VIEW -->
+      <main id="view-stocktake" class="stocktake-view hidden">
+        <div class="stocktake-header">
+          <div>
+            <h2>HyD Section 2: Street Furniture — Complete Website Stocktake</h2>
+            <p class="subtitle">
+              Cataloged directly from
+              <a href="https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/section2.html" target="_blank" rel="noopener">
+                hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/section2.html
+              </a>
+              — 171 official CAD/PDF drawings across 6 furniture categories.
+            </p>
+          </div>
+          <div class="stocktake-filters">
+            <input id="stocktake-search" type="search" placeholder="Search drawing no. or title..." />
+            <label class="checkbox-pill">
+              <input id="stocktake-modeled-only" type="checkbox" />
+              <span>3D-Modeled Only</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="category-cards" class="category-cards"></div>
+
+        <div class="table-wrap">
+          <table class="stocktake-table">
+            <thead>
+              <tr>
+                <th>Drawing No.</th>
+                <th>Category</th>
+                <th>Title</th>
+                <th>3D Model</th>
+                <th>Official PDF</th>
+              </tr>
+            </thead>
+            <tbody id="stocktake-tbody"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,1028 @@
+﻿[
+    {
+        "code":  "H2101D",
+        "title":  "Typical Details of Concrete Profile Barrier - Carriageways at Same Level",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2101d.pdf"
+    },
+    {
+        "code":  "H2102B",
+        "title":  "Typical Details of Concrete Profile Barrier - Carriageways at Different Levels",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2102b.pdf"
+    },
+    {
+        "code":  "H2103",
+        "title":  "Concrete Profile Barrier - Terminal Section",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2103.pdf"
+    },
+    {
+        "code":  "H2104/1C",
+        "title":  "Standard Precast Concrete Profile Barrier – Single Faced",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2104-1c.pdf"
+    },
+    {
+        "code":  "H2104/2A",
+        "title":  "Standard Precast Concrete Profile Barrier – Double Faced",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2104-2a.pdf"
+    },
+    {
+        "code":  "H2105/1A",
+        "title":  "Typical Details of Concrete Profile Barrier - To Accommodate Column of Light Pole",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2105-1a.pdf"
+    },
+    {
+        "code":  "H2105/2",
+        "title":  "Typical Details of Concrete Profile Barrier - with Infill",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2105-2.pdf"
+    },
+    {
+        "code":  "H2106B",
+        "title":  "Mounting Details of Flanged Lighting Column on Concrete Profile Barrier",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2106b.pdf"
+    },
+    {
+        "code":  "H2108C",
+        "title":  "Emergency Crash Gate",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2108c.pdf"
+    },
+    {
+        "code":  "H2109A",
+        "title":  "Details of Barrier for Central Dividing Strips (Sheet 1 of 3)",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2109a.pdf"
+    },
+    {
+        "code":  "H2110",
+        "title":  "Details of Barrier for Central Dividing Strips (Sheet 2 of 3)",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2110.pdf"
+    },
+    {
+        "code":  "H2111",
+        "title":  "Details of Barrier for Central Dividing Strips (Sheet 3 of 3)",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2111.pdf"
+    },
+    {
+        "code":  "H2112C",
+        "title":  "Beam Barrier - Corrugated Beam",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2112c.pdf"
+    },
+    {
+        "code":  "H2113A",
+        "title":  "Untensioned Corrugated Beam Barrier with Compacted Earth Footings (Sheet 1 of 2)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2113a.pdf"
+    },
+    {
+        "code":  "H2114B",
+        "title":  "Untensioned Corrugated Beam Barrier with Compacted Earth Footings (Sheet 2 of 2)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2114b.pdf"
+    },
+    {
+        "code":  "H2115A",
+        "title":  "End Beam Section of Beam Barrier for use with Compacted Earth Footings",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2115a.pdf"
+    },
+    {
+        "code":  "H2116B",
+        "title":  "Anchor for End Beam Section of Beam Barrier",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2116b.pdf"
+    },
+    {
+        "code":  "H2117D",
+        "title":  "Untensioned Beam Barriers with Concrete Footings for Post Spacing 4000mm (Sheet 1 of 3)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2117d.pdf"
+    },
+    {
+        "code":  "H2119E",
+        "title":  "Untensioned Beam Barriers with Concrete Footings for Post Spacing 4000mm (Sheet 2 of 3)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2119e.pdf"
+    },
+    {
+        "code":  "H2120A",
+        "title":  "Untensioned Beam Barriers with Concrete Footings for Post Spacing 4000mm (Sheet 3 of 3)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2120a.pdf"
+    },
+    {
+        "code":  "H2121",
+        "title":  "Beam Barrier - Anchor Blocks (Sheet 1 of 2)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2121.pdf"
+    },
+    {
+        "code":  "H2122",
+        "title":  "Beam Barrier - Anchor Blocks (Sheet 2 of 2)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2122.pdf"
+    },
+    {
+        "code":  "H2123A",
+        "title":  "Beam Barrier - Posts (Sheet 1 of 2)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2123a.pdf"
+    },
+    {
+        "code":  "H2124B",
+        "title":  "Beam Barrier - Posts (Sheet 2 of 2)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2124b.pdf"
+    },
+    {
+        "code":  "H2125B",
+        "title":  "Beam Barrier - Cleats and Struts",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2125b.pdf"
+    },
+    {
+        "code":  "H2126A",
+        "title":  "Beam Barrier - Alternative Mountings",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2126a.pdf"
+    },
+    {
+        "code":  "H2127B",
+        "title":  "Beam Barrier - Splice Bolts, Nut and Washer",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2127b.pdf"
+    },
+    {
+        "code":  "H2128A",
+        "title":  "Untensioned Corrugated Beam Barrier for Protection of Structural Column (Sheet 1 of 2)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2128a.pdf"
+    },
+    {
+        "code":  "H2129C",
+        "title":  "Untensioned Corrugated Beam Barrier for Protection of Structural Column (Sheet 2 of 2)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2129c.pdf"
+    },
+    {
+        "code":  "H2130I",
+        "title":  "Type 2 Railings - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2130i.pdf"
+    },
+    {
+        "code":  "H2131D",
+        "title":  "Type 2 and Type 4 Railings - Details",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2131d.pdf"
+    },
+    {
+        "code":  "H2132H",
+        "title":  "Type 2 Railings at Junctions and Crossings - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2132h.pdf"
+    },
+    {
+        "code":  "H2134I",
+        "title":  "Expansion Joint for Type 2 Railings",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2134i.pdf"
+    },
+    {
+        "code":  "H2135C",
+        "title":  "Tubular Amenity Railings",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2135c.pdf"
+    },
+    {
+        "code":  "H2136B",
+        "title":  "Tubular Trip Rails",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2136b.pdf"
+    },
+    {
+        "code":  "H2138C",
+        "title":  "Typical Railing Combinations",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2138c.pdf"
+    },
+    {
+        "code":  "H2139B",
+        "title":  "Bollard and Rail",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2139b.pdf"
+    },
+    {
+        "code":  "H2140A",
+        "title":  "Concrete Plinth for Traffic Bollard (Sheet 1 of 2)",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2140a.pdf"
+    },
+    {
+        "code":  "H2141A",
+        "title":  "Concrete Plinth for Traffic Bollard (Sheet 2 of 2)",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2141a.pdf"
+    },
+    {
+        "code":  "H2144",
+        "title":  "Details of Sign Plate Fixed at Hand Railing of Bus Shelter",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2144.pdf"
+    },
+    {
+        "code":  "H2145C",
+        "title":  "Foundation Details of Posting Boxes and Second Pouch Box",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2145c.pdf"
+    },
+    {
+        "code":  "H2146C",
+        "title":  "Foundation and Mini-drawpit for Traffic Signal Pole",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2146c.pdf"
+    },
+    {
+        "code":  "H2147G",
+        "title":  "Single Post Traffic Sign Support (Sheet 1 of 2)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2147g.pdf"
+    },
+    {
+        "code":  "H2148C",
+        "title":  "Single Post Traffic Sign Support (Sheet 2 of 2)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2148c.pdf"
+    },
+    {
+        "code":  "H2150B",
+        "title":  "Emergency Telephone Mounting Details - Roadside (Sheet 1 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2150b.pdf"
+    },
+    {
+        "code":  "H2151A",
+        "title":  "Emergency Telephone Mounting Details - Roadside (Sheet 2 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2151a.pdf"
+    },
+    {
+        "code":  "H2152",
+        "title":  "Emergency Telephone Mounting Details - Bridge with Concrete Parapet",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2152.pdf"
+    },
+    {
+        "code":  "H2153",
+        "title":  "Emergency Telephone Mounting Details - Bridge with Steel Parapet",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2153.pdf"
+    },
+    {
+        "code":  "H2154",
+        "title":  "Emergency Telephone Mounting Details - Bridge with Aluminium Parapet",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2154.pdf"
+    },
+    {
+        "code":  "H2155B",
+        "title":  "Emergency Telephone Mounting Details - Bridge with Steel/Aluminium Parapet (Sheet 1 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2155b.pdf"
+    },
+    {
+        "code":  "H2156",
+        "title":  "Emergency Telephone Mounting Details - Bridge with Steel/Aluminium Parapet (Sheet 2 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2156.pdf"
+    },
+    {
+        "code":  "H2157D",
+        "title":  "ATC Draw Pit - Notes",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2157d.pdf"
+    },
+    {
+        "code":  "H2158A",
+        "title":  "ATC Draw Pit - Details of Spur Duct",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2158a.pdf"
+    },
+    {
+        "code":  "H2159B",
+        "title":  "ATC Draw Pit - Single Concrete Draw/Jointing Chamber ( For Depth of Draw Pit not exceeding 850mm)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2159b.pdf"
+    },
+    {
+        "code":  "H2160A",
+        "title":  "ATC Draw Pit - Type A Twin Concrete Draw/Jointing Chamber ( For Depth of Draw Pit exceeding 850mm)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2160a.pdf"
+    },
+    {
+        "code":  "H2161A",
+        "title":  "ATC Draw Pit - Type B Twin Concrete Draw/Jointing Chamber ( For Depth of Draw Pit exceeding 850mm)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2161a.pdf"
+    },
+    {
+        "code":  "H2162A",
+        "title":  "ATC Draw Pit - Heavy Duty C. I. Cover \u0026 Frame",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2162a.pdf"
+    },
+    {
+        "code":  "H2163B",
+        "title":  "ATC Draw Pit - Details of Controller Plinth (Type C 2000 \u0026 C 3000 for Use on Hong Kong Island Only)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2163b.pdf"
+    },
+    {
+        "code":  "H2164C",
+        "title":  "Details of Plinth for Traffic Controller (Type Delta 4)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2164c.pdf"
+    },
+    {
+        "code":  "H2165B",
+        "title":  "ATC Draw Pit - Concrete Earth Pit",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2165b.pdf"
+    },
+    {
+        "code":  "H2166B",
+        "title":  "ATC Draw Pit - Details of Cover \u0026 Frame for Earth Pit",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2166b.pdf"
+    },
+    {
+        "code":  "H2167A",
+        "title":  "ATC Draw Pit - Construction Details for T125B Controller Base",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2167a.pdf"
+    },
+    {
+        "code":  "H2168A",
+        "title":  "ATC Draw Pit - Details of Cable Draw-In Pit (Sheet 1 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2168a.pdf"
+    },
+    {
+        "code":  "H2169B",
+        "title":  "ATC Draw Pit - Details of Cable Draw-In Pit (Sheet 2 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2169b.pdf"
+    },
+    {
+        "code":  "H2170A",
+        "title":  "ATC Draw Pit - Details of Pit for Concentrator and Earthing Pit (Sheet 1 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2170a.pdf"
+    },
+    {
+        "code":  "H2171",
+        "title":  "ATC Draw Pit - Details of Pit for Concentrator and Earthing Pit (Sheet 2 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2171.pdf"
+    },
+    {
+        "code":  "H2179C",
+        "title":  "G. I. Bollard",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2179c.pdf"
+    },
+    {
+        "code":  "H2180A",
+        "title":  "ATC Draw Pit - Light Duty C.I. Cover and Frame",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2180a.pdf"
+    },
+    {
+        "code":  "H2181A",
+        "title":  "Typical Slot for Loop Detectors for ATC",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2181a.pdf"
+    },
+    {
+        "code":  "H2182A",
+        "title":  "Details of Mini Drawpit for Detector Loop",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2182a.pdf"
+    },
+    {
+        "code":  "H2183B",
+        "title":  "Details of Cover and Frame of Mini Drawpit for Detector Loop",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2183b.pdf"
+    },
+    {
+        "code":  "H2184B",
+        "title":  "Fabricated Steel Recessed Cover and Frame for ATC/E\u0026M Drawpit Opening from 400 x 400 to 600 x 600 (Sheet 1 of 3)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2184b.pdf"
+    },
+    {
+        "code":  "H2185B",
+        "title":  "Fabricated Steel Recessed Cover and Frame for ATC/E\u0026M Drawpit Opening from 400 x 400 to 600 x 600 (Sheet 2 of 3)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2185b.pdf"
+    },
+    {
+        "code":  "H2186C",
+        "title":  "Fabricated Steel Recessed Cover and Frame for ATC/E\u0026M Drawpit Opening from 400 x 400 to 600 x 600 (Sheet 3 of 3)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2186c.pdf"
+    },
+    {
+        "code":  "H2189/1",
+        "title":  "Type 1 and Type 2 Frangible Bollard for Use on Cycle Track",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2189-1.pdf"
+    },
+    {
+        "code":  "H2189/2A",
+        "title":  "Self-erective Tubular Marker on Cycle Track",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2189-2a.pdf"
+    },
+    {
+        "code":  "H2190A",
+        "title":  "Thrie-beam - Beam Rail",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2190a.pdf"
+    },
+    {
+        "code":  "H2191A",
+        "title":  "Modified Thrie-beam Barrier - Typical Mounting Details",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2191a.pdf"
+    },
+    {
+        "code":  "H2192A",
+        "title":  "Standard Thrie-beam Barrier - Typical Mounting Details",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2192a.pdf"
+    },
+    {
+        "code":  "H2193B",
+        "title":  "Thrie-beam - Typical Details for Modified Blockout",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2193b.pdf"
+    },
+    {
+        "code":  "H2194A",
+        "title":  "Thrie-beam - Typical Details for Standard Blockout",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2194a.pdf"
+    },
+    {
+        "code":  "H2195B",
+        "title":  "Thrie-beam - Typical Details for Post",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2195b.pdf"
+    },
+    {
+        "code":  "H2196",
+        "title":  "Thrie-beam - Typical Transition Details to W-beam",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2196.pdf"
+    },
+    {
+        "code":  "H2197",
+        "title":  "Thrie-beam - Splice Bolts and Nuts",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2197.pdf"
+    },
+    {
+        "code":  "H2198C",
+        "title":  "Single Post Traffic Sign Support (Using Off-centered Method) (Sheet 1 of 4)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2198c.pdf"
+    },
+    {
+        "code":  "H2199C",
+        "title":  "Single Post Traffic Sign Support (Using Off-centered Method) (Sheet 2 of 4)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2199c.pdf"
+    },
+    {
+        "code":  "H2200B",
+        "title":  "Single Post Traffic Sign Support (Using Off-centered Method) (Sheet 3 of 4)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2200b.pdf"
+    },
+    {
+        "code":  "H2201B",
+        "title":  "Single Post Traffic Sign Support (Using Off-centered Method) (Sheet 4 of 4)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2201b.pdf"
+    },
+    {
+        "code":  "H2205",
+        "title":  "Double Street Name Plates with Building Numbers Mounting on Existing Support",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2205.pdf"
+    },
+    {
+        "code":  "H2206D",
+        "title":  "Street Name Plate with Building Numbers",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2206d.pdf"
+    },
+    {
+        "code":  "H2207",
+        "title":  "General Method of Assigning Building Numbers to Street Name Plates",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2207.pdf"
+    },
+    {
+        "code":  "H2208F",
+        "title":  "Double Street Name Plates with Building Numbers Centre-Mounted on New Support",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2208f.pdf"
+    },
+    {
+        "code":  "H2211D",
+        "title":  "Channel and Bracket for Mounting Street Name Plates",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2211d.pdf"
+    },
+    {
+        "code":  "H2212A",
+        "title":  "Roadside Directional Signs (Sheet 1 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2212a.pdf"
+    },
+    {
+        "code":  "H2213",
+        "title":  "Roadside Directional Signs (Sheet 2 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2213.pdf"
+    },
+    {
+        "code":  "H2214",
+        "title":  "Roadside Directional Signs (Sheet 3 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2214.pdf"
+    },
+    {
+        "code":  "H2215",
+        "title":  "Roadside Directional Signs (Sheet 4 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2215.pdf"
+    },
+    {
+        "code":  "H2216",
+        "title":  "Roadside Directional Signs (Sheet 5 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2216.pdf"
+    },
+    {
+        "code":  "H2217",
+        "title":  "Roadside Directional Signs (Sheet 6 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2217.pdf"
+    },
+    {
+        "code":  "H2218",
+        "title":  "Roadside Directional Signs (Sheet 7 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2218.pdf"
+    },
+    {
+        "code":  "H2219",
+        "title":  "Roadside Directional Signs (Sheet 8 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2219.pdf"
+    },
+    {
+        "code":  "H2220",
+        "title":  "Roadside Directional Signs (Sheet 9 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2220.pdf"
+    },
+    {
+        "code":  "H2221",
+        "title":  "Roadside Directional Signs (Sheet 10 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2221.pdf"
+    },
+    {
+        "code":  "H2222",
+        "title":  "Roadside Directional Signs (Sheet 11 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2222.pdf"
+    },
+    {
+        "code":  "H2223",
+        "title":  "Roadside Directional Signs (Sheet 12 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2223.pdf"
+    },
+    {
+        "code":  "H2224",
+        "title":  "Roadside Directional Signs (Sheet 13 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2224.pdf"
+    },
+    {
+        "code":  "H2225A",
+        "title":  "Roadside Directional Signs (Sheet 14 of 14)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2225a.pdf"
+    },
+    {
+        "code":  "H2227B",
+        "title":  "Single Post Multi-sign Support for Cantilever-mounted Traffic Signs",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2227b.pdf"
+    },
+    {
+        "code":  "H2228E",
+        "title":  "Single Post Multi-sign Support for Street Name Plates and Centre-mounted Traffic Signs (Sheet 1 of 2)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2228e.pdf"
+    },
+    {
+        "code":  "H2229C",
+        "title":  "Single Post Multi-sign Support for Street Name Plates and Centre-mounted Traffic Signs (Sheet 2 of 2)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2229c.pdf"
+    },
+    {
+        "code":  "H2230C",
+        "title":  "Single Post Multi-sign Support for Street Name Plates and Cantilever-mounted Traffic Signs",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2230c.pdf"
+    },
+    {
+        "code":  "H2231",
+        "title":  "Typical Mounting Details of Street Name Plate or Traffic Sign on Public Lighting Column",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2231.pdf"
+    },
+    {
+        "code":  "H2232C",
+        "title":  "Pedestrian Directional Sign Support",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2232c.pdf"
+    },
+    {
+        "code":  "H2238",
+        "title":  "Bus Containment Level Standard / Modified Thrie-Beam Barrier with Additional Rail",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2238.pdf"
+    },
+    {
+        "code":  "H2243",
+        "title":  "Duct Plug for Blank Duct (Sheet 1 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2243.pdf"
+    },
+    {
+        "code":  "H2244",
+        "title":  "Duct Plug for Blank Duct (Sheet 2 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2244.pdf"
+    },
+    {
+        "code":  "H2245",
+        "title":  "Sealing for Duct Containing Cables",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2245.pdf"
+    },
+    {
+        "code":  "H2246A",
+        "title":  "Short GMS Bollard",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2246a.pdf"
+    },
+    {
+        "code":  "H2247",
+        "title":  "Short Precast Concrete Bollard with Coloured Smooth Granolithic Finishing",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2247.pdf"
+    },
+    {
+        "code":  "H2254",
+        "title":  "Removable Concrete Barrier for Facilitating Traffic Diversion – General Arrangement",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2254.pdf"
+    },
+    {
+        "code":  "H2255",
+        "title":  "Removable Concrete Barrier for Facilitating Traffic Diversion – End Anchor Block",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2255.pdf"
+    },
+    {
+        "code":  "H2256",
+        "title":  "Removable Concrete Barrier for Facilitating Traffic Diversion – Typical Removable Barrier Unit",
+        "category":  "Concrete Profile \u0026 Median Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2256.pdf"
+    },
+    {
+        "code":  "H2257",
+        "title":  "Space Reduction for E \u0026 M Manholes (Sheet 1 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2257.pdf"
+    },
+    {
+        "code":  "H2258",
+        "title":  "Space Reduction for E \u0026 M Manholes (Sheet 2 of 2)",
+        "category":  "Roadside Infrastructure \u0026 Pits",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2258.pdf"
+    },
+    {
+        "code":  "H2259",
+        "title":  "Removable Bollards and Railings (Sheet 1 of 4)",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2259.pdf"
+    },
+    {
+        "code":  "H2260",
+        "title":  "Removable Bollards and Railings (Sheet 2 of 4)",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2260.pdf"
+    },
+    {
+        "code":  "H2261",
+        "title":  "Removable Bollards and Railings (Sheet 3 of 4)",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2261.pdf"
+    },
+    {
+        "code":  "H2262",
+        "title":  "Removable Bollards and Railings (Sheet 4 of 4)",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2262.pdf"
+    },
+    {
+        "code":  "H2265C",
+        "title":  "Typical Signage Arrangement for Proprietary Crash Cushion and End Terminal",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2265c.pdf"
+    },
+    {
+        "code":  "H2268B",
+        "title":  "Single Post Multi-Sign Support for Traffic Signs Perpendicular to Each Other (Centre-Mounted)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2268b.pdf"
+    },
+    {
+        "code":  "H2269B",
+        "title":  "Single Post Multi-Sign Support for Traffic Signs Perpendicular to Each Other (Sheet 1 of 2)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2269b.pdf"
+    },
+    {
+        "code":  "H2270B",
+        "title":  "Single Post Multi-Sign Support for Traffic Signs Perpendicular to Each Other (Using Off-Centered Method) (Sheet 2 of 2)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2270b.pdf"
+    },
+    {
+        "code":  "H2271",
+        "title":  "Stainless Steel Railing Type SS01 within Public Transport Interchange (Sheet 1 of 2)",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2271.pdf"
+    },
+    {
+        "code":  "H2272",
+        "title":  "Stainless Steel Railing Type SS01 within Public Transport Interchange (Sheet 2 of 2)",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2272.pdf"
+    },
+    {
+        "code":  "H2273",
+        "title":  "Movable Steel Barrier - Typical Layout",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2273.pdf"
+    },
+    {
+        "code":  "H2274",
+        "title":  "Movable Steel Barrier - Alternative Layout For Installation At Wide Central Divider",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2274.pdf"
+    },
+    {
+        "code":  "H2275",
+        "title":  "Movable Steel Barrier - Instruction Labels Emergency Access",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2275.pdf"
+    },
+    {
+        "code":  "H2276B",
+        "title":  "Emergency Access Gate (EAG)",
+        "category":  "Vehicular Beam \u0026 Steel Barriers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2276b.pdf"
+    },
+    {
+        "code":  "H2277",
+        "title":  "Combining Arrangement for Single Post Traffic Sign(s) Support and Railings",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2277.pdf"
+    },
+    {
+        "code":  "H2278A",
+        "title":  "Type 1 Bollard Without Chains - For Guidance Purpose",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2278a.pdf"
+    },
+    {
+        "code":  "H2282A",
+        "title":  "Type 4 Railings - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2282a.pdf"
+    },
+    {
+        "code":  "H2283A",
+        "title":  "Expansion Joint for Type 4 Railings",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2283a.pdf"
+    },
+    {
+        "code":  "H2284",
+        "title":  "Type 5 Railing (Half Panel) - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2284.pdf"
+    },
+    {
+        "code":  "H2285",
+        "title":  "Type 6 Railing (Full Panel) - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2285.pdf"
+    },
+    {
+        "code":  "H2286",
+        "title":  "Typical Details for Type 5 Railing (Half Panel) and Type 6 Railing (Full Panel)",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2286.pdf"
+    },
+    {
+        "code":  "H2287",
+        "title":  "Type 7 Railing (Half Panel) - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2287.pdf"
+    },
+    {
+        "code":  "H2288",
+        "title":  "Type 8 Railing (Full Panel) - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2288.pdf"
+    },
+    {
+        "code":  "H2289",
+        "title":  "Typical Details for Type 7 Railing (Half Panel) and Type 8 Railing (Full Panel)",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2289.pdf"
+    },
+    {
+        "code":  "H2290",
+        "title":  "Type 9 Railing - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2290.pdf"
+    },
+    {
+        "code":  "H2291",
+        "title":  "Typical Details for Type 9 Railing",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2291.pdf"
+    },
+    {
+        "code":  "H2292",
+        "title":  "Type 10 Railing - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2292.pdf"
+    },
+    {
+        "code":  "H2293",
+        "title":  "Type 11 Railing - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2293.pdf"
+    },
+    {
+        "code":  "H2294",
+        "title":  "Typical Details for Type 10 \u0026 11 Railing",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2294.pdf"
+    },
+    {
+        "code":  "H2295",
+        "title":  "Type 12 Railing - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2295.pdf"
+    },
+    {
+        "code":  "H2296",
+        "title":  "Type 12 Railing End Panel - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2296.pdf"
+    },
+    {
+        "code":  "H2297",
+        "title":  "Type 13 Railing (High Visibility Panel) - For Control Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2297.pdf"
+    },
+    {
+        "code":  "H2298",
+        "title":  "Typical Details for Type 12 Railing \u0026 13 Railing (High Visibility Panel) Sheet 1 of 2",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2298.pdf"
+    },
+    {
+        "code":  "H2299",
+        "title":  "Typical Details for Type 12 Railing \u0026 13 Railing (High Visibility Panel) Sheet 2 of 2",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2299.pdf"
+    },
+    {
+        "code":  "H2300A",
+        "title":  "Detachable Dome Shape Cap for Traffic Sign Post",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2300a.pdf"
+    },
+    {
+        "code":  "H2301",
+        "title":  "Directional Signage for Visitors (Sheet 1 of 4)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2301.pdf"
+    },
+    {
+        "code":  "H2302",
+        "title":  "Directional Signage for Visitors (Sheet 2 of 4)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2302.pdf"
+    },
+    {
+        "code":  "H2303",
+        "title":  "Directional Signage for Visitors (Sheet 3 of 4)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2303.pdf"
+    },
+    {
+        "code":  "H2304",
+        "title":  "Directional Signage for Visitors (Sheet 4 of 4)",
+        "category":  "Traffic Signs \u0026 Street Name Plates",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2304.pdf"
+    },
+    {
+        "code":  "H2307A",
+        "title":  "Type 1 Bollard with Synthetic Fibre Rope - For Guidance Purpose",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2307a.pdf"
+    },
+    {
+        "code":  "H2308A",
+        "title":  "Type 2 Bollard with Synthetic Fibre Rope - For Guidance Purpose",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2308a.pdf"
+    },
+    {
+        "code":  "H2309A",
+        "title":  "Type 3 Bollard with Synthetic Fibre Rope - For Guidance Purpose",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2309a.pdf"
+    },
+    {
+        "code":  "H2310",
+        "title":  "Type 14 Railing - For Guidance Purpose",
+        "category":  "Pedestrian \u0026 Control Railings",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2310.pdf"
+    },
+    {
+        "code":  "H2311",
+        "title":  "General Installation Scenarios of Non-Illuminated Retro-Reflective Traffic Bollard and Omnidirectional Non-Illuminated Retro-Reflective Traffic Bollard",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2311.pdf"
+    },
+    {
+        "code":  "H2312",
+        "title":  "Typical Details of Non-Illuminated Retro-Reflective Traffic Bollard",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2312.pdf"
+    },
+    {
+        "code":  "H2313",
+        "title":  "Typical Details of Omnidirectional Non-Illuminated Retro-Reflective Traffic Bollard",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2313.pdf"
+    },
+    {
+        "code":  "H2314",
+        "title":  "General Notes of Non-Illuminated Retro-Reflective Traffic Bollard and Omnidirectional Non- Illuminated Retro-Reflective Traffic Bollard",
+        "category":  "Bollards \u0026 Roadside Markers",
+        "pdfUrl":  "https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2314.pdf"
+    }
+]
