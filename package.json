@@ -4,14 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5173",
-    "build": "vite build",
-    "preview": "vite preview --port 4173"
+    "dev": "next dev -H 127.0.0.1 -p 5173",
+    "build": "next build",
+    "start": "next start -p 5173"
   },
   "dependencies": {
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "three": "^0.174.0"
-  },
-  "devDependencies": {
-    "vite": "^6.2.0"
   }
 }

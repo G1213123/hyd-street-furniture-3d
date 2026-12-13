@@ -1156,18 +1156,17 @@ export const CONCRETE_BARRIER_MODELS = [
       steel: 'Interlocking 90×40 / 80×30 shear keys + site dowels (connects to H 2104 barrier run)',
       concrete: 'Grade 30/20 (Class F5 exposed, F3 transverse joints @ 1000mm c/c with shear keys)',
       finish: 'Smooth steel-mould finish (250R / 40R typical fillets, 1:10 taper)',
-      notes: '8 × 1000mm precast sections; footing tapers 675→570→430→290→170mm min at nose; interlocking 90×40 / 80×30 shear keys.',
+      notes: '8 × 1000mm precast sections; 250mm embedment below carriageway; footing tapers 675→570→430→290→170mm min at nose; interlocking 90×40 / 80×30 shear keys.',
     },
     params: [
       { key: 'jointGap', label: 'Sealant Joint Gap', type: 'range', min: 10, max: 25, step: 5, default: 15, unit: 'mm' },
-      { key: 'embedment', label: 'Base Embedment Depth', type: 'range', min: 0, max: 300, step: 50, default: 250, unit: 'mm' },
     ],
     build(params, mats) {
       const group = new THREE.Group();
       const units = 8;
       const unitLen = 1000;
       const gap = Number(params.jointGap);
-      const embedmentMm = Number(params.embedment);
+      const embedmentMm = 250;
       const totalL = units * unitLen + (units - 1) * gap;
       const startX = -totalL / 2;
 

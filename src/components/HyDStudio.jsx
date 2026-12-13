@@ -1,0 +1,906 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import section2Catalog from '../data/section2Catalog.json';
+import { HYD_MODELS } from '../models/catalogModels.js';
+import { HyDSceneManager } from '../viewer/sceneManager.js';
+
+function findLinkedModelId(drawingCode) {
+  const c = drawingCode.toUpperCase();
+  if (/^H2132/.test(c)) return 'h2132h';
+  if (/^H213[014]/.test(c)) return 'h2130i';
+  if (/^H2135/.test(c)) return 'h2135c';
+  if (/^H229[789]/.test(c)) return 'h2297';
+  if (/^H2103/.test(c)) return 'h2103';
+  if (/^H2104\/1/.test(c) || /^H2101/.test(c)) return 'h2104_1c';
+  if (/^H2104\/2/.test(c) || /^H2102/.test(c) || /^H2109|^H2110|^H2111/.test(c)) return 'h2104_2a';
+  if (/^H211[2-9]|^H212[0-9]/.test(c)) return 'h2112c';
+  if (/^H2179/.test(c)) return 'h2179c';
+  if (/^H2247/.test(c)) return 'h2247';
+  if (/^H230[789]/.test(c)) return 'h2309a';
+  if (/^H231[1-4]|^H214[01]/.test(c)) return 'h2312';
+  if (/^H220[5-8]|^H2211/.test(c)) return 'h2208f';
+  if (/^H214[78]|^H219[89]|^H220[01]|^H2300/.test(c)) return 'h2147g';
+  return null;
+}
+
+const STORAGE_KEY = 'hyd-street-furniture-studio-v1';
+
+function buildInitialParamsMap() {
+  const map = {};
+  for (const m of HYD_MODELS) {
+    map[m.id] = Object.fromEntries(m.params.map((p) => [p.key, p.default]));
+  }
+  return map;
+}
+
+function mergeSavedParams(savedParamsByModel) {
+  const base = buildInitialParamsMap();
+  if (!savedParamsByModel || typeof savedParamsByModel !== 'object') return base;
+  for (const m of HYD_MODELS) {
+    const savedForModel = savedParamsByModel[m.id];
+    if (!savedForModel || typeof savedForModel !== 'object') continue;
+    for (const p of m.params) {
+      if (Object.prototype.hasOwnProperty.call(savedForModel, p.key)) {
+        base[m.id][p.key] = savedForModel[p.key];
+      }
+    }
+  }
+  return base;
+}
+
+export default function HyDStudio() {
+  const [storageReady, setStorageReady] = useState(false);
+  const [activeView, setActiveView] = useState('viewer');
+  const [activeModelId, setActiveModelId] = useState(HYD_MODELS[0].id);
+  const [paramsByModel, setParamsByModel] = useState(buildInitialParamsMap);
+  const [modelSearch, setModelSearch] = useState('');
+  const [stocktakeSearch, setStocktakeSearch] = useState('');
+  const [stocktakeCategory, setStocktakeCategory] = useState('ALL');
+  const [stocktakeModeledOnly, setStocktakeModeledOnly] = useState(false);
+
+  const [footingsVisible, setFootingsVisible] = useState(true);
+  const [roadsideVisible, setRoadsideVisible] = useState(false);
+  const [bboxVisible, setBboxVisible] = useState(false);
+  const [wireframe, setWireframe] = useState(false);
+  const [concreteOpacity, setConcreteOpacity] = useState(100);
+  const [hiddenCount, setHiddenCount] = useState(0);
+
+  const [hudState, setHudState] = useState({
+    summary: '',
+    dims: 'L 3040 × W 40 × H 1000 mm',
+  });
+  const [hoverInfo, setHoverInfo] = useState(null);
+  const [selectedInfo, setSelectedInfo] = useState(null);
+  const [selectedPos, setSelectedPos] = useState({ x: 0, y: 0, visible: false });
+  const [contextMenu, setContextMenu] = useState(null);
+
+  const canvasContainerRef = useRef(null);
+  const sceneMgrRef = useRef(null);
+  const contextMenuElRef = useRef(null);
+  const shouldRefitRef = useRef(true);
+  const hiddenCountRef = useRef(0);
+  const contextOpenRef = useRef(false);
+
+  const activeModel = useMemo(
+    () => HYD_MODELS.find((m) => m.id === activeModelId) || HYD_MODELS[0],
+    [activeModelId]
+  );
+  const activeParams = paramsByModel[activeModel.id] || {};
+
+  // Mount Three.js scene manager once on client
+  useEffect(() => {
+    const container = canvasContainerRef.current;
+    if (!container) return;
+
+    const mgr = new HyDSceneManager(container, {
+      onSelect(info) {
+        if (!info) {
+          setSelectedInfo(null);
+          return;
+        }
+        setHoverInfo(null);
+        setSelectedInfo(info);
+      },
+      onTooltipPos({ x, y, visible }) {
+        const cw = container.clientWidth;
+        const ch = container.clientHeight;
+        setSelectedPos({
+          x: Math.max(135, Math.min(cw - 135, x)),
+          y: Math.max(120, Math.min(ch - 75, y)),
+          visible,
+        });
+      },
+      onHover(info) {
+        if (!info || contextOpenRef.current) {
+          setHoverInfo(null);
+          return;
+        }
+        const cw = container.clientWidth;
+        const ch = container.clientHeight;
+        setHoverInfo({
+          ...info,
+          left: Math.max(8, Math.min(cw - 245, info.x + 14)),
+          top: Math.max(8, Math.min(ch - 65, info.y + 14)),
+        });
+      },
+      onContextMenu(info) {
+        if (!info) {
+          contextOpenRef.current = false;
+          setContextMenu(null);
+          return;
+        }
+        const cw = container.clientWidth;
+        const ch = container.clientHeight;
+        contextOpenRef.current = true;
+        setHoverInfo(null);
+        setContextMenu({
+          ...info,
+          left: Math.max(8, Math.min(cw - 228, info.x)),
+          top: Math.max(8, Math.min(ch - 148, info.y)),
+        });
+      },
+      onHiddenCountChange(count) {
+        hiddenCountRef.current = count;
+        setHiddenCount(count);
+      },
+    });
+
+    sceneMgrRef.current = mgr;
+
+    // Restore persisted viewing state & model parameters after hydration
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const saved = raw ? JSON.parse(raw) : {};
+      const search = new URLSearchParams(window.location.search);
+      const urlModelId = search.get('model');
+      const urlView = search.get('view');
+
+      const candidateModelId = urlModelId || saved.activeModelId;
+      if (candidateModelId && HYD_MODELS.some((m) => m.id === candidateModelId)) {
+        setActiveModelId(candidateModelId);
+      }
+
+      const candidateView = urlView || saved.activeView;
+      if (candidateView === 'viewer' || candidateView === 'stocktake') {
+        setActiveView(candidateView);
+      }
+
+      if (saved.paramsByModel) {
+        setParamsByModel(mergeSavedParams(saved.paramsByModel));
+      }
+
+      if (typeof saved.footingsVisible === 'boolean') {
+        setFootingsVisible(saved.footingsVisible);
+        mgr.setFootingsVisible(saved.footingsVisible);
+      }
+      if (typeof saved.roadsideVisible === 'boolean') {
+        setRoadsideVisible(saved.roadsideVisible);
+        mgr.setRoadsideVisible(saved.roadsideVisible);
+      }
+      if (typeof saved.bboxVisible === 'boolean') {
+        setBboxVisible(saved.bboxVisible);
+        mgr.setBoundingBoxVisible(saved.bboxVisible);
+      }
+      if (typeof saved.wireframe === 'boolean') {
+        setWireframe(saved.wireframe);
+        mgr.setWireframe(saved.wireframe);
+      }
+      if (typeof saved.concreteOpacity === 'number') {
+        setConcreteOpacity(saved.concreteOpacity);
+        mgr.setConcreteOpacity(saved.concreteOpacity);
+      }
+      if (typeof saved.stocktakeCategory === 'string') {
+        setStocktakeCategory(saved.stocktakeCategory);
+      }
+      if (typeof saved.stocktakeModeledOnly === 'boolean') {
+        setStocktakeModeledOnly(saved.stocktakeModeledOnly);
+      }
+    } catch {
+      // Ignore storage/URL parsing errors in restricted environments
+    }
+
+    shouldRefitRef.current = true;
+    setStorageReady(true);
+
+    const onPointerDown = (e) => {
+      if (
+        contextMenuElRef.current &&
+        !contextMenuElRef.current.contains(e.target) &&
+        e.button !== 2
+      ) {
+        contextOpenRef.current = false;
+        setContextMenu(null);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        mgr.clearSelection();
+        contextOpenRef.current = false;
+        setContextMenu(null);
+      }
+    };
+
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+      mgr.renderer?.dispose?.();
+      container.innerHTML = '';
+      sceneMgrRef.current = null;
+    };
+  }, []);
+
+  // Rebuild active 3D model whenever selection or parameters change
+  useEffect(() => {
+    const mgr = sceneMgrRef.current;
+    if (!mgr || !storageReady) return;
+    const refit = shouldRefitRef.current;
+    shouldRefitRef.current = false;
+    const built = mgr.setModel(activeModel, activeParams, refit);
+    const d = built.dimensionsMm;
+    setHudState({
+      summary: built.summary || '',
+      dims: `L ${Math.round(d.length)} × W ${Math.round(d.width)} × H ${Math.round(d.height)} mm`,
+    });
+  }, [activeModel, activeParams, storageReady]);
+
+  // Persist current viewing state and options across browser reloads
+  useEffect(() => {
+    if (!storageReady) return;
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          activeView,
+          activeModelId,
+          paramsByModel,
+          footingsVisible,
+          roadsideVisible,
+          bboxVisible,
+          wireframe,
+          concreteOpacity,
+          stocktakeCategory,
+          stocktakeModeledOnly,
+        })
+      );
+      const url = new URL(window.location.href);
+      url.searchParams.set('model', activeModelId);
+      url.searchParams.set('view', activeView);
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      // Ignore storage quota or history errors
+    }
+  }, [
+    storageReady,
+    activeView,
+    activeModelId,
+    paramsByModel,
+    footingsVisible,
+    roadsideVisible,
+    bboxVisible,
+    wireframe,
+    concreteOpacity,
+    stocktakeCategory,
+    stocktakeModeledOnly,
+  ]);
+
+  const filteredModels = useMemo(() => {
+    const q = modelSearch.trim().toLowerCase();
+    return HYD_MODELS.filter(
+      (m) =>
+        !q ||
+        m.drawingNo.toLowerCase().includes(q) ||
+        m.title.toLowerCase().includes(q) ||
+        m.category.toLowerCase().includes(q)
+    );
+  }, [modelSearch]);
+
+  const modelCategories = useMemo(
+    () => [...new Set(filteredModels.map((m) => m.category))],
+    [filteredModels]
+  );
+
+  const stocktakeCounts = useMemo(() => {
+    const counts = {};
+    for (const item of section2Catalog) {
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, []);
+
+  const stocktakeRows = useMemo(() => {
+    const q = stocktakeSearch.trim().toLowerCase();
+    return section2Catalog.filter((item) => {
+      if (stocktakeCategory !== 'ALL' && item.category !== stocktakeCategory) return false;
+      if (stocktakeModeledOnly && !findLinkedModelId(item.code)) return false;
+      if (q && !item.code.toLowerCase().includes(q) && !item.title.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [stocktakeCategory, stocktakeModeledOnly, stocktakeSearch]);
+
+  function handleSelectModel(modelId, refit = true) {
+    shouldRefitRef.current = refit;
+    setActiveModelId(modelId);
+  }
+
+  function updateParam(key, value) {
+    shouldRefitRef.current = false;
+    setParamsByModel((prev) => ({
+      ...prev,
+      [activeModel.id]: {
+        ...prev[activeModel.id],
+        [key]: value,
+      },
+    }));
+  }
+
+  function resetParams() {
+    shouldRefitRef.current = false;
+    setParamsByModel((prev) => ({
+      ...prev,
+      [activeModel.id]: Object.fromEntries(activeModel.params.map((p) => [p.key, p.default])),
+    }));
+  }
+
+  return (
+    <div id="app">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-badge">HyD</div>
+          <div>
+            <h1>Street Furniture 3D Studio</h1>
+            <p className="subtitle">Hong Kong Highways Department · Section 2 Standard Drawings</p>
+          </div>
+        </div>
+
+        <nav className="view-tabs" aria-label="Primary View">
+          <button
+            id="tab-viewer"
+            className={`tab-btn${activeView === 'viewer' ? ' active' : ''}`}
+            type="button"
+            onClick={() => setActiveView('viewer')}
+          >
+            3D Parametric Viewer
+          </button>
+          <button
+            id="tab-stocktake"
+            className={`tab-btn${activeView === 'stocktake' ? ' active' : ''}`}
+            type="button"
+            onClick={() => setActiveView('stocktake')}
+          >
+            Section 2 Stocktake (171 Drawings)
+          </button>
+        </nav>
+
+        <div className={`export-bar${activeView !== 'viewer' ? ' hidden' : ''}`} id="export-bar">
+          <span className="export-label">Export 3D:</span>
+          {['glb', 'gltf', 'obj', 'stl'].map((fmt) => (
+            <button
+              key={fmt}
+              className="btn-export"
+              data-format={fmt}
+              type="button"
+              onClick={() => sceneMgrRef.current?.exportModel(fmt, `HyD_${activeModel.id}`)}
+            >
+              .{fmt.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <main id="view-viewer" className={`workspace${activeView !== 'viewer' ? ' hidden' : ''}`}>
+        <aside className="sidebar-left">
+          <div className="panel-header">
+            <h2>Parametric Models</h2>
+            <span className="pill" id="model-count-pill">
+              {filteredModels.length} Models
+            </span>
+          </div>
+          <div className="search-wrap">
+            <input
+              id="model-search"
+              type="search"
+              placeholder="Filter drawing no. or name..."
+              value={modelSearch}
+              onChange={(e) => setModelSearch(e.target.value)}
+            />
+          </div>
+          <div id="model-list" className="model-list">
+            {modelCategories.map((cat) => (
+              <div key={cat}>
+                <div className="cat-group-label">{cat}</div>
+                {filteredModels
+                  .filter((item) => item.category === cat)
+                  .map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`model-item${m.id === activeModel.id ? ' active' : ''}`}
+                      onClick={() => handleSelectModel(m.id, true)}
+                    >
+                      <span className="model-code">{m.drawingNo}</span>
+                      <span className="model-title">{m.title}</span>
+                    </button>
+                  ))}
+              </div>
+            ))}
+          </div>
+        </aside>
+
+        <section className="viewport-wrap">
+          <div id="canvas-container" ref={canvasContainerRef} className="canvas-container" />
+
+          <div
+            id="hover-tooltip"
+            className={`hover-tooltip${hoverInfo ? '' : ' hidden'}`}
+            style={hoverInfo ? { left: `${hoverInfo.left}px`, top: `${hoverInfo.top}px` } : undefined}
+            role="status"
+            aria-live="polite"
+          >
+            <div className="ht-label" id="ht-label">
+              {hoverInfo?.label || ''}
+            </div>
+            <div className="ht-meta" id="ht-meta">
+              {hoverInfo?.dimsMm || ''}
+            </div>
+          </div>
+
+          <div
+            id="element-tooltip"
+            className={`element-tooltip${selectedInfo ? '' : ' hidden'}`}
+            style={
+              selectedInfo
+                ? {
+                    opacity: selectedPos.visible ? 1 : 0,
+                    pointerEvents: selectedPos.visible ? 'auto' : 'none',
+                    left: `${selectedPos.x}px`,
+                    top: `${selectedPos.y}px`,
+                  }
+                : undefined
+            }
+            role="dialog"
+            aria-label="Selected Element Details"
+          >
+            <div className="et-head">
+              <span className="et-badge">SELECTED ELEMENT</span>
+              <button
+                id="et-close"
+                className="et-close"
+                type="button"
+                title="Deselect (Esc)"
+                onClick={() => sceneMgrRef.current?.clearSelection()}
+              >
+                ×
+              </button>
+            </div>
+            <div className="et-title" id="et-title">
+              {selectedInfo?.label || ''}
+            </div>
+            <div className="et-grid">
+              <span className="et-k">Dimensions</span>
+              <span className="et-v et-mono" id="et-dims">
+                {selectedInfo?.dimsMm || ''}
+              </span>
+              <span className="et-k">Material</span>
+              <span className="et-v" id="et-mat">
+                {selectedInfo?.materialName || ''}
+              </span>
+            </div>
+          </div>
+
+          <div
+            id="context-menu"
+            ref={contextMenuElRef}
+            className={`context-menu${contextMenu ? '' : ' hidden'}`}
+            style={contextMenu ? { left: `${contextMenu.left}px`, top: `${contextMenu.top}px` } : undefined}
+            role="menu"
+            aria-label="Element Actions"
+          >
+            <div className="cm-header">
+              <div className="cm-title" id="cm-title">
+                {contextMenu?.label || ''}
+              </div>
+              <div className="cm-sub" id="cm-sub">
+                {contextMenu?.dimsMm || ''}
+              </div>
+            </div>
+            <button
+              id="cm-hide-one"
+              className="cm-item"
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                if (contextMenu?.mesh) sceneMgrRef.current?.hideMesh(contextMenu.mesh);
+                contextOpenRef.current = false;
+                setContextMenu(null);
+              }}
+            >
+              Hide This Element
+            </button>
+            {contextMenu?.sameTypeCount > 1 && (
+              <button
+                id="cm-hide-type"
+                className="cm-item"
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  if (contextMenu?.label) sceneMgrRef.current?.hideMeshesByLabel(contextMenu.label);
+                  contextOpenRef.current = false;
+                  setContextMenu(null);
+                }}
+              >
+                {`Hide All "${contextMenu.label}" (${contextMenu.sameTypeCount})`}
+              </button>
+            )}
+            <button
+              id="cm-show-all"
+              className={`cm-item cm-divider${hiddenCount === 0 ? ' hidden' : ''}`}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                sceneMgrRef.current?.showAllElements();
+                contextOpenRef.current = false;
+                setContextMenu(null);
+              }}
+            >
+              Show All Hidden
+            </button>
+          </div>
+
+          <div className="viewport-toolbar">
+            <div className="btn-group">
+              {['iso', 'front', 'side', 'top'].map((cam) => (
+                <button
+                  key={cam}
+                  className="vp-btn"
+                  data-cam={cam}
+                  type="button"
+                  onClick={() => sceneMgrRef.current?.setCameraPreset(cam)}
+                >
+                  {cam.charAt(0).toUpperCase() + cam.slice(1)}
+                </button>
+              ))}
+            </div>
+            <div className="btn-group">
+              <button
+                id="toggle-footings"
+                className={`vp-btn${footingsVisible ? ' active' : ''}`}
+                type="button"
+                onClick={() => {
+                  const next = !footingsVisible;
+                  setFootingsVisible(next);
+                  sceneMgrRef.current?.setFootingsVisible(next);
+                }}
+              >
+                Footings
+              </button>
+              <button
+                id="toggle-roadside"
+                className={`vp-btn${roadsideVisible ? ' active' : ''}`}
+                type="button"
+                onClick={() => {
+                  const next = !roadsideVisible;
+                  setRoadsideVisible(next);
+                  sceneMgrRef.current?.setRoadsideVisible(next);
+                }}
+              >
+                HK Roadside
+              </button>
+              <button
+                id="toggle-bbox"
+                className={`vp-btn${bboxVisible ? ' active' : ''}`}
+                type="button"
+                onClick={() => {
+                  const next = !bboxVisible;
+                  setBboxVisible(next);
+                  sceneMgrRef.current?.setBoundingBoxVisible(next);
+                }}
+              >
+                BBox
+              </button>
+              <button
+                id="toggle-wireframe"
+                className={`vp-btn${wireframe ? ' active' : ''}`}
+                type="button"
+                onClick={() => {
+                  const next = !wireframe;
+                  setWireframe(next);
+                  sceneMgrRef.current?.setWireframe(next);
+                }}
+              >
+                Wireframe
+              </button>
+              <button
+                id="show-all-btn"
+                className={`vp-btn${hiddenCount > 0 ? ' has-hidden' : ''}`}
+                type="button"
+                disabled={hiddenCount === 0}
+                title="Show all hidden elements"
+                onClick={() => {
+                  sceneMgrRef.current?.showAllElements();
+                  contextOpenRef.current = false;
+                  setContextMenu(null);
+                }}
+              >
+                {hiddenCount > 0 ? `Show All (${hiddenCount})` : 'Show All'}
+              </button>
+              <label
+                className="toolbar-slider-wrap"
+                title="Adjust concrete opacity (0–100%) to inspect internal A393 reinforcement"
+              >
+                <span>Concrete</span>
+                <input
+                  id="concrete-opacity"
+                  className="toolbar-slider"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value={concreteOpacity}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setConcreteOpacity(val);
+                    sceneMgrRef.current?.setConcreteOpacity(val);
+                  }}
+                />
+                <span id="concrete-opacity-val" className="toolbar-slider-val">
+                  {concreteOpacity}%
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div className="viewport-hud">
+            <div className="hud-left">
+              <span className="hud-code" id="hud-code">
+                {activeModel.drawingNo}
+              </span>
+              <strong className="hud-title" id="hud-title">
+                {activeModel.title}
+              </strong>
+              <span className="hud-summary" id="hud-summary">
+                {hudState.summary}
+              </span>
+            </div>
+            <div className="hud-right">
+              <div className="dim-chip" id="hud-dims">
+                {hudState.dims}
+              </div>
+              <a
+                id="hud-pdf-link"
+                className="pdf-link"
+                href={activeModel.pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Official HyD PDF ↗
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <aside className="sidebar-right">
+          <div className="panel-header">
+            <h2>Parameters &amp; Specs</h2>
+            <button id="reset-params-btn" className="btn-text" type="button" onClick={resetParams}>
+              Reset
+            </button>
+          </div>
+          <div className="inspector-scroll">
+            <p id="model-desc" className="model-desc">
+              {activeModel.description}
+            </p>
+            <div id="param-controls" className="param-controls">
+              {activeModel.params.map((p) => {
+                const val = activeParams[p.key] ?? p.default;
+                if (p.type === 'range') {
+                  return (
+                    <div key={p.key} className="param-field">
+                      <div className="param-label-row">
+                        <label>{p.label}</label>
+                        <span className="param-value">{`${val}${p.unit ? ` ${p.unit}` : ''}`}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={p.min}
+                        max={p.max}
+                        step={p.step}
+                        value={val}
+                        onChange={(e) => updateParam(p.key, Number(e.target.value))}
+                      />
+                    </div>
+                  );
+                }
+                if (p.type === 'select') {
+                  return (
+                    <div key={p.key} className="param-field">
+                      <div className="param-label-row">
+                        <label>{p.label}</label>
+                      </div>
+                      <select value={String(val)} onChange={(e) => updateParam(p.key, e.target.value)}>
+                        {p.options.map((opt) => (
+                          <option key={String(opt.value)} value={String(opt.value)}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                }
+                if (p.type === 'toggle') {
+                  return (
+                    <div key={p.key} className="param-field">
+                      <label className="toggle-row">
+                        <span>{p.label}</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(val)}
+                          onChange={(e) => updateParam(p.key, e.target.checked)}
+                        />
+                      </label>
+                    </div>
+                  );
+                }
+                return (
+                  <div key={p.key} className="param-field">
+                    <div className="param-label-row">
+                      <label>{p.label}</label>
+                    </div>
+                    <input
+                      type="text"
+                      value={String(val)}
+                      onChange={(e) => updateParam(p.key, e.target.value)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="spec-card">
+              <h3>HyD Standard Specification</h3>
+              <dl id="spec-list" className="spec-list">
+                <div>
+                  <dt>Steel / Structure</dt>
+                  <dd>{activeModel.specs.steel}</dd>
+                </div>
+                <div>
+                  <dt>Concrete / Footing</dt>
+                  <dd>{activeModel.specs.concrete}</dd>
+                </div>
+                <div>
+                  <dt>Surface Finish</dt>
+                  <dd>{activeModel.specs.finish}</dd>
+                </div>
+                <div>
+                  <dt>Design Notes</dt>
+                  <dd>{activeModel.specs.notes}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      <main
+        id="view-stocktake"
+        className={`stocktake-view${activeView !== 'stocktake' ? ' hidden' : ''}`}
+      >
+        <div className="stocktake-header">
+          <div>
+            <h2>HyD Section 2: Street Furniture — Complete Website Stocktake</h2>
+            <p className="subtitle">
+              Cataloged directly from{' '}
+              <a
+                href="https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/section2.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/section2.html
+              </a>{' '}
+              — 171 official CAD/PDF drawings across 6 furniture categories.
+            </p>
+          </div>
+          <div className="stocktake-filters">
+            <input
+              id="stocktake-search"
+              type="search"
+              placeholder="Search drawing no. or title..."
+              value={stocktakeSearch}
+              onChange={(e) => setStocktakeSearch(e.target.value)}
+            />
+            <label className="checkbox-pill">
+              <input
+                id="stocktake-modeled-only"
+                type="checkbox"
+                checked={stocktakeModeledOnly}
+                onChange={(e) => setStocktakeModeledOnly(e.target.checked)}
+              />
+              <span>3D-Modeled Only</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="category-cards" className="category-cards">
+          <button
+            type="button"
+            className={`cat-card${stocktakeCategory === 'ALL' ? ' active' : ''}`}
+            onClick={() => setStocktakeCategory('ALL')}
+          >
+            <div className="cat-card-count">{section2Catalog.length}</div>
+            <div className="cat-card-name">All Section 2 Drawings</div>
+          </button>
+          {Object.entries(stocktakeCounts).map(([cat, count]) => (
+            <button
+              key={cat}
+              type="button"
+              className={`cat-card${stocktakeCategory === cat ? ' active' : ''}`}
+              onClick={() => setStocktakeCategory(cat)}
+            >
+              <div className="cat-card-count">{count}</div>
+              <div className="cat-card-name">{cat}</div>
+            </button>
+          ))}
+        </div>
+
+        <div className="table-wrap">
+          <table className="stocktake-table">
+            <thead>
+              <tr>
+                <th>Drawing No.</th>
+                <th>Category</th>
+                <th>Title</th>
+                <th>3D Model</th>
+                <th>Official PDF</th>
+              </tr>
+            </thead>
+            <tbody id="stocktake-tbody">
+              {stocktakeRows.map((item) => {
+                const linkedId = findLinkedModelId(item.code);
+                return (
+                  <tr key={item.code}>
+                    <td>
+                      <span className="code-badge">{item.code}</span>
+                    </td>
+                    <td>{item.category}</td>
+                    <td>{item.title}</td>
+                    <td>
+                      {linkedId ? (
+                        <button
+                          className="btn-open-3d"
+                          type="button"
+                          onClick={() => {
+                            setActiveView('viewer');
+                            handleSelectModel(linkedId, true);
+                          }}
+                        >
+                          View 3D
+                        </button>
+                      ) : (
+                        <span className="subtitle">—</span>
+                      )}
+                    </td>
+                    <td>
+                      <a
+                        className="pdf-link"
+                        href={item.pdfUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        PDF ↗
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  );
+}
