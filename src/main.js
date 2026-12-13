@@ -12,7 +12,7 @@ function findLinkedModelId(drawingCode) {
   if (/^H2103/.test(c)) return 'h2103';
   if (/^H2104\/1/.test(c) || /^H2101/.test(c)) return 'h2104_1c';
   if (/^H2104\/2/.test(c) || /^H2102/.test(c) || /^H2109|^H2110|^H2111/.test(c)) return 'h2104_2a';
-  if (/^H211[2-9]|^H212[0-7]/.test(c)) return 'h2112c';
+  if (/^H211[2-9]|^H212[0-9]/.test(c)) return 'h2112c';
   if (/^H2179/.test(c)) return 'h2179c';
   if (/^H2247/.test(c)) return 'h2247';
   if (/^H230[789]/.test(c)) return 'h2309a';
