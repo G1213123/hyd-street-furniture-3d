@@ -173,17 +173,120 @@ function createWBeamCrossSectionData() {
     backPts.push({ u: fullCenter[i].u - n.u * halfT, v: fullCenter[i].v - n.v * halfT });
   }
 
+  const ringPtsMm = [
+    ...frontPts,
+    ...backPts.slice().reverse(),
+  ];
+
   const shape = new THREE.Shape();
-  shape.moveTo(mm(frontPts[0].u), mm(frontPts[0].v));
-  for (let i = 1; i < frontPts.length; i++) {
-    shape.lineTo(mm(frontPts[i].u), mm(frontPts[i].v));
-  }
-  for (let i = backPts.length - 1; i >= 0; i--) {
-    shape.lineTo(mm(backPts[i].u), mm(backPts[i].v));
+  shape.moveTo(mm(ringPtsMm[0].u), mm(ringPtsMm[0].v));
+  for (let i = 1; i < ringPtsMm.length; i++) {
+    shape.lineTo(mm(ringPtsMm[i].u), mm(ringPtsMm[i].v));
   }
   shape.closePath();
 
-  return { shape, slopeSample };
+  return { shape, ringPtsMm, slopeSample };
+}
+
+/**
+ * Builds a closed, miter-jointed 3D W-beam BufferGeometry along a polyline of
+ * { x, y, z } centerline-back stations (mm), maintaining exact 312×85×3.5 mm profile
+ * perpendicular to each segment and clean cut-and-weld miters at H2115A / H2120A bends.
+ */
+function createSegmentedWBeamGeo(stationsMm, zSign, ringPtsMm) {
+  const nSeg = stationsMm.length - 1;
+  const nRing = ringPtsMm.length;
+  const ptsVec = stationsMm.map((s) => new THREE.Vector3(mm(s.x), mm(s.y), mm(s.z)));
+
+  const segDirs = [];
+  const segOuts = [];
+  const segUps = [];
+  for (let i = 0; i < nSeg; i++) {
+    const d = ptsVec[i + 1].clone().sub(ptsVec[i]).normalize();
+    // Horizontal outward normal pointing in zSign side
+    const out = new THREE.Vector3(-d.z, 0, d.x);
+    if (out.z * zSign < 0) out.negate();
+    if (out.lengthSq() < 1e-6) out.set(0, 0, zSign);
+    out.normalize();
+    const up = new THREE.Vector3().crossVectors(d, out).normalize();
+    if (up.y < 0) up.negate();
+    segDirs.push(d);
+    segOuts.push(out);
+    segUps.push(up);
+  }
+
+  // Miter plane normals at each station (square end at terminals, bisecting miter at bends)
+  const planeNormals = [];
+  for (let i = 0; i <= nSeg; i++) {
+    if (i === 0) planeNormals.push(segDirs[0].clone());
+    else if (i === nSeg) planeNormals.push(segDirs[nSeg - 1].clone());
+    else planeNormals.push(segDirs[i - 1].clone().add(segDirs[i]).normalize());
+  }
+
+  const posArr = [];
+  const pushTri = (a, b, c) => {
+    posArr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  };
+
+  const intersectJoint = (origin, segDir, out, up, uMm, vMm, planeOrigin, planeN) => {
+    const r0 = origin
+      .clone()
+      .addScaledVector(out, mm(uMm))
+      .addScaledVector(up, mm(vMm));
+    const denom = segDir.dot(planeN) || 1;
+    const t = planeOrigin.clone().sub(r0).dot(planeN) / denom;
+    return r0.addScaledVector(segDir, t);
+  };
+
+  let firstStartRing = null;
+  let lastEndRing = null;
+
+  for (let s = 0; s < nSeg; s++) {
+    const d = segDirs[s];
+    const out = segOuts[s];
+    const up = segUps[s];
+    const ringA = [];
+    const ringB = [];
+    for (let k = 0; k < nRing; k++) {
+      const { u, v } = ringPtsMm[k];
+      ringA.push(intersectJoint(ptsVec[s], d, out, up, u, v, ptsVec[s], planeNormals[s]));
+      ringB.push(intersectJoint(ptsVec[s], d, out, up, u, v, ptsVec[s + 1], planeNormals[s + 1]));
+    }
+    if (s === 0) firstStartRing = ringA;
+    if (s === nSeg - 1) lastEndRing = ringB;
+
+    // Orient side quads outward using frame handedness det([out, up, d])
+    const handed = new THREE.Vector3().crossVectors(out, up).dot(d) >= 0;
+    for (let k = 0; k < nRing; k++) {
+      const kn = (k + 1) % nRing;
+      if (handed) {
+        pushTri(ringA[k], ringA[kn], ringB[kn]);
+        pushTri(ringA[k], ringB[kn], ringB[k]);
+      } else {
+        pushTri(ringA[k], ringB[kn], ringA[kn]);
+        pushTri(ringA[k], ringB[k], ringB[kn]);
+      }
+    }
+  }
+
+  // Triangulate end caps from 2D cross-section polygon
+  const capVec2 = ringPtsMm.map((p) => new THREE.Vector2(mm(p.u), mm(p.v)));
+  const capTris = THREE.ShapeUtils.triangulateShape(capVec2, []);
+  const startHanded = new THREE.Vector3().crossVectors(segOuts[0], segUps[0]).dot(segDirs[0]) >= 0;
+  const endHanded =
+    new THREE.Vector3().crossVectors(segOuts[nSeg - 1], segUps[nSeg - 1]).dot(segDirs[nSeg - 1]) >= 0;
+
+  for (const [i0, i1, i2] of capTris) {
+    if (startHanded) pushTri(firstStartRing[i0], firstStartRing[i2], firstStartRing[i1]);
+    else pushTri(firstStartRing[i0], firstStartRing[i1], firstStartRing[i2]);
+    if (endHanded) pushTri(lastEndRing[i0], lastEndRing[i1], lastEndRing[i2]);
+    else pushTri(lastEndRing[i0], lastEndRing[i2], lastEndRing[i1]);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function createHollowRhsGeo(depthMm, widthMm, wallMm, lengthMm) {
@@ -416,6 +519,240 @@ function addSingleStrutEndCap(parent, mat, { xMm, yTopMm, zEndMm }) {
   parent.add(wrap);
 }
 
+/**
+ * H 2121 / H 2122 Concrete Anchor Block (1800 × 960 mm, -500 mm buried, 10 deg sloped top + R100 nose)
+ * Supports Normal Double (480→380 mm), Direct Double (350 mm), and Single (300 mm H 2122)
+ * with recessed 340 mm rail pockets, M16 through-bolt, and internal R12 rebar loops.
+ */
+function addConcreteAnchorBlock(
+  parent,
+  mats,
+  { xFaceMm, dirSign, isDouble, isBlocked, railFaceZMm, endLabel }
+) {
+  const blockGroup = new THREE.Group();
+  // Build in local X ∈ [-1800, 0] (nose at -1800, tall face at 0); rotate Y=PI for right (+X) terminal to preserve outward winding
+  blockGroup.position.set(mm(xFaceMm), 0, 0);
+  const rotPi = dirSign > 0;
+  if (rotPi) blockGroup.rotation.y = Math.PI;
+  const localZForWorldZ = (zWorldMm) => (rotPi ? -zWorldMm : zWorldMm);
+
+  // Side silhouette in XY: x ∈ [-1800, 0] (nose at -1800, tall face at 0), y ∈ [-500, +460]
+  const blockLen = 1800;
+  const slopeRad = THREE.MathUtils.degToRad(10);
+  const yTopTall = 460;
+  const yBot = -500;
+  const noseR = 100;
+  const yTopNoseLine = yTopTall - blockLen * Math.tan(slopeRad); // ~142.6 mm
+
+  const makeSlopedProfile = (xStartMm, xEndMm) => {
+    const s = new THREE.Shape();
+    const yAtStart = yTopTall + xStartMm * Math.tan(slopeRad);
+    const yAtEnd = yTopTall + xEndMm * Math.tan(slopeRad);
+    s.moveTo(mm(xStartMm), mm(yBot));
+    s.lineTo(mm(xEndMm), mm(yBot));
+    s.lineTo(mm(xEndMm), mm(yAtEnd));
+    if (xStartMm <= -blockLen + 1) {
+      const cArcX = -blockLen + noseR;
+      const cArcY = yTopNoseLine - noseR / Math.cos(slopeRad);
+      s.absarc(mm(cArcX), mm(cArcY), mm(noseR), Math.PI / 2 + slopeRad, Math.PI, false);
+      s.lineTo(mm(xStartMm), mm(yBot));
+    } else {
+      s.lineTo(mm(xStartMm), mm(yAtStart));
+    }
+    s.closePath();
+    return s;
+  };
+
+  const fullBodyShape = makeSlopedProfile(-blockLen, -340);
+  const rearBodyGeo = new THREE.ExtrudeGeometry(fullBodyShape, {
+    depth: mm(1),
+    bevelEnabled: false,
+    curveSegments: 10,
+  });
+
+  const pocketSpineShape = makeSlopedProfile(-340, 0);
+  const pocketSpineGeo = new THREE.ExtrudeGeometry(pocketSpineShape, {
+    depth: mm(1),
+    bevelEnabled: false,
+    curveSegments: 4,
+  });
+
+  if (isDouble) {
+    // H 2121 Double Anchor Block: Normal Double (480/380 mm) or Direct Double (350 mm)
+    const widthMm = isBlocked ? 480 : 350;
+    const coreWidthMm = isBlocked ? 186 : 100;
+    const dwgRef = isBlocked ? 'H 2121 (Normal Double)' : 'H 2121 (Direct Double)';
+
+    // Main sloped body (-1800 .. -340) centered at z = 0
+    const bodyMesh = new THREE.Mesh(rearBodyGeo, mats.concreteExposed);
+    bodyMesh.scale.set(1, 1, widthMm);
+    bodyMesh.position.set(0, 0, mm(-widthMm / 2));
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    bodyMesh.name = `anchor-block-body-${endLabel}`;
+    bodyMesh.userData = {
+      label: `Concrete Anchor Block (${dwgRef})`,
+      dimsMm: `1800 × ${widthMm} × 960 mm (-500 mm buried, 10° slope, R100 nose)`,
+      materialName: 'Grade 20/20 In-situ / Precast Concrete (H 2121)',
+    };
+    blockGroup.add(bodyMesh);
+
+    // Tall end (-340 .. 0): central concrete core + top/bottom pocket lips so both W-beams sit inside side pockets
+    const spineMesh = new THREE.Mesh(pocketSpineGeo, mats.concreteExposed);
+    spineMesh.scale.set(1, 1, coreWidthMm);
+    spineMesh.position.set(0, 0, mm(-coreWidthMm / 2));
+    spineMesh.castShadow = true;
+    spineMesh.receiveShadow = true;
+    spineMesh.name = `anchor-block-core-${endLabel}`;
+    spineMesh.userData = bodyMesh.userData;
+    blockGroup.add(spineMesh);
+
+    // Through-bolt pinning both buried beam ends inside anchor block (-165 mm, y = +253 mm)
+    addM16HexBolt(blockGroup, mats, {
+      headPosMm: { x: -165, y: 253, z: widthMm / 2 - 15 },
+      boltDir: new THREE.Vector3(0, 0, -1),
+      shankLenMm: widthMm - 20,
+      gripLenMm: widthMm - 50,
+      label: `${dwgRef} Anchor Bolt`,
+    });
+
+    // Internal R12 rebar loops (01, 02) per H 2121 (parallel to 10° top slope with ~55mm concrete cover)
+    for (const zBar of [-coreWidthMm * 0.32, +coreWidthMm * 0.32]) {
+      const barGeo = new THREE.CylinderGeometry(mm(6), mm(6), mm(1580), 8);
+      barGeo.rotateZ(Math.PI / 2 + slopeRad);
+      addMesh(blockGroup, barGeo, mats.rebarSteel, {
+        x: mm(-900),
+        y: mm(245),
+        z: mm(zBar),
+        name: `anchor-rebar-${endLabel}`,
+        label: 'R12 Longitudinal Anchor Rebar (H 2121)',
+        dimsMm: 'Ø12 mm R12 Grade 250 Reinforcing Bar',
+        materialName: 'Mild Steel Reinforcement R12 (H 2121)',
+      });
+    }
+  } else {
+    // H 2122 Single Mounting Anchor Block (300 mm wide: 200 mm spine + 100 mm pocket housing flared W-beam)
+    const widthMm = 300;
+    const zBackMm = localZForWorldZ(railFaceZMm); // Back valley of single flared rail at anchor face
+    const zCenterMm = rotPi ? zBackMm + 50 : zBackMm - 50; // 200 mm spine behind rail + 100 mm pocket on beam side
+
+    const bodyMesh = new THREE.Mesh(rearBodyGeo, mats.concreteExposed);
+    bodyMesh.scale.set(1, 1, widthMm);
+    bodyMesh.position.set(0, 0, mm(zCenterMm - widthMm / 2));
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    bodyMesh.name = `anchor-block-body-${endLabel}`;
+    bodyMesh.userData = {
+      label: 'Concrete Anchor Block (H 2122 Single)',
+      dimsMm: '1800 × 300 × 960 mm (-500 mm buried, 100 mm beam pocket)',
+      materialName: 'Grade 20/20 In-situ / Precast Concrete (H 2122)',
+    };
+    blockGroup.add(bodyMesh);
+
+    const spineMesh = new THREE.Mesh(pocketSpineGeo, mats.concreteExposed);
+    spineMesh.scale.set(1, 1, 200);
+    spineMesh.position.set(0, 0, mm(rotPi ? zBackMm : zBackMm - 200));
+    spineMesh.castShadow = true;
+    spineMesh.receiveShadow = true;
+    spineMesh.name = `anchor-block-spine-${endLabel}`;
+    spineMesh.userData = bodyMesh.userData;
+    blockGroup.add(spineMesh);
+
+    const boltDirZ = rotPi ? 1 : -1;
+    addM16RoundHeadBolt(blockGroup, mats, {
+      headPosMm: { x: -165, y: 253, z: zBackMm + (rotPi ? -4 : 4) },
+      boltDir: new THREE.Vector3(0, 0, boltDirZ),
+      shankLenMm: 240,
+      nutOffsetMm: 204,
+      label: 'H 2122 Anchor Block Bolt',
+    });
+
+    const barGeo = new THREE.CylinderGeometry(mm(6), mm(6), mm(1580), 8);
+    barGeo.rotateZ(Math.PI / 2 + slopeRad);
+    addMesh(blockGroup, barGeo, mats.rebarSteel, {
+      x: mm(-900),
+      y: mm(245),
+      z: mm(rotPi ? zBackMm + 100 : zBackMm - 100),
+      name: `anchor-rebar-${endLabel}`,
+      label: 'R12 Anchor Rebar (H 2122)',
+      dimsMm: 'Ø12 mm R12 Grade 250 Reinforcing Bar',
+      materialName: 'Mild Steel Reinforcement R12 (H 2122)',
+    });
+  }
+
+  parent.add(blockGroup);
+}
+
+/**
+ * H 2116B Anchor for End Beam Section (Compacted Earth Footings):
+ * 115 Dia × 1000 mm M.S. CHS (or 100×50×5 RHS per Note 2) buried anchor post
+ * + 125 × 75 × 500 mm M.S. bearing angle + M20 galvanized bolt.
+ */
+function addEarthAnchorPost(
+  parent,
+  mats,
+  earthMat,
+  { xMm, zMm, useRhs, isDouble, endLabel }
+) {
+  const anchorLen = 1000;
+  const anchorTopY = -28; // Flush just below ground; M20 hole at 140 down -> -168 mm matching beam CL
+  const anchorBotY = anchorTopY - anchorLen;
+
+  const postSpec = useRhs
+    ? { shape: 'rhs', d: 100, b: 50, t: 5, label: 'H 2116B RHS 100×50×5 Anchor Post' }
+    : { shape: 'chs', d: 115, b: 115, t: 4, label: 'H 2116B CHS Ø115×4 Anchor Post' };
+
+  const anchorPostGeo =
+    postSpec.shape === 'rhs'
+      ? createHollowRhsGeo(postSpec.d, postSpec.b, postSpec.t, anchorLen)
+      : createHollowChsGeo(postSpec.d, postSpec.t, anchorLen);
+
+  addMesh(parent, anchorPostGeo, mats.galvanizedSteel, {
+    x: mm(xMm),
+    y: mm(anchorBotY),
+    z: mm(zMm),
+    name: `earth-anchor-post-${endLabel}`,
+    label: postSpec.label,
+    dimsMm: `${postSpec.shape === 'rhs' ? '100×50×5' : 'Ø115×4'} × 1000 mm (buried to -1028 mm)`,
+    materialName: 'Grade S275 Steel · Hot-Dip Galvanized (H 2116B)',
+  });
+
+  // Soil bearing cleat: 125 × 75 × 10 mm M.S. angle × 500 mm wide at bottom (+60 mm from base)
+  const angleGeo = createAngleGeo(125, 75, 10, 500);
+  angleGeo.translate(mm(-postSpec.b / 2 - 75), mm(anchorBotY + 60), mm(-250));
+  addMesh(parent, angleGeo, mats.galvanizedSteel, {
+    x: mm(xMm),
+    y: 0,
+    z: mm(zMm),
+    name: `earth-anchor-angle-${endLabel}`,
+    label: 'H 2116B 125×75 M.S. Soil Anchor Angle',
+    dimsMm: '125 × 75 × 10 mm × 500 mm',
+    materialName: 'Grade S275 Steel · Hot-Dip Galvanized (H 2116B)',
+  });
+
+  // M20 Galvanized Bolt with nut & washers at -168 mm (140 mm below anchor post top)
+  const boltSpanZ = isDouble ? 135 : postSpec.d + 35;
+  addM16RoundHeadBolt(parent, mats, {
+    headPosMm: { x: xMm, y: -168, z: zMm + (isDouble ? 68 : postSpec.d / 2 + 8) },
+    boltDir: new THREE.Vector3(0, 0, -1),
+    shankLenMm: Math.round(boltSpanZ),
+    nutOffsetMm: Math.round(boltSpanZ - 24),
+    label: 'H 2116B M20 Anchor Bolt',
+  });
+
+  // Compacted earth cylinder around buried anchor assembly
+  createCylMm(parent, 250, 250, 1150, earthMat, {
+    x: mm(xMm),
+    y: mm(-575),
+    z: mm(zMm),
+    isFooting: true,
+    name: `earth-anchor-soil-${endLabel}`,
+    label: 'H 2116B Anchor Compacted Earth Zone',
+    dimsMm: 'Ø500 × 1150 mm buried anchor zone',
+    materialName: 'Compacted Backfill / Selected Earth (H 2113A / H 2116B)',
+  }, 20);
+}
+
 export const BEAM_BARRIER_MODELS = [
   {
     id: 'h2112c',
@@ -425,14 +762,34 @@ export const BEAM_BARRIER_MODELS = [
     pdfUrl:
       'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2112c.pdf',
     description:
-      'Complete corrugated W-beam barrier assembly featuring curved H 2112C profiles (R24/R10, 312×85×3.5 mm), H 2123A/H 2124B RHS & CHS posts on concrete or compacted earth footings, H 2125B cleats/struts with steel caps, H 2126A mounting configurations, H 2127B M16 fasteners, and H 2129C 2.0 m close post spacing.',
+      'Complete corrugated W-beam barrier assembly featuring curved H 2112C profiles (R24/R10, 312×85×3.5 mm), H 2123A/H 2124B posts, H 2125B cleats/struts, H 2126A mountings, H 2127B bolts, H 2129C 2.0m spacing, and H 2113A–22 flared & ramped end terminals with H 2116B anchor posts or H 2121/22 concrete anchor blocks.',
     specs: {
-      steel: '312×85×3.5 mm Grade S275 W-beam (H 2112C) · RHS/CHS posts (H 2123A/24B) · 75×125×9 strut & 72×45×9 cleat (H 2125B)',
-      concrete: 'Grade 20/20 concrete footing (450×450×900 @ 4.0m or 300×300×900 @ 2.0m per H 2129C) or compacted earth (L=1800 mm posts)',
-      finish: 'Hot-dip galvanized (BS EN ISO 1461) with H 2127B M16 mushroom/hex bolts, Ø34 washers & rubber cap (Direct Single)',
-      notes: '4000 mm (H 2123A) or 2000 mm (H 2129C) post c/c · 4300 mm rail units with 300 mm 8-bolt splices · Beam CL at 600 mm · Per H 2126A Note 1, CHS posts excluded from Single Blocked-Out.',
+      steel: '312×85×3.5 mm Grade S275 W-beam (H 2112C) · End beams H 2115A (12°/1:20) & H 2120A (10°/1:20) · H 2116B anchor post + 125×75 angle',
+      concrete: 'Grade 20/20 footings (450×450 @ 4m, 300×300 @ 2m/end) + H 2121/22 Anchor Block (1800×960 mm) or Compacted Earth (L=1800 mm)',
+      finish: 'Hot-dip galvanized (BS EN ISO 1461) · H 2127B M16 mushroom/hex bolts · Cut-and-weld seams ground flush & zinc-treated',
+      notes: 'Concrete end uses H 2117D/20A 1:20 flare + 10° ramp to H 2121/22 Anchor Block. Earth end uses H 2113A/15A 1:20 flare + 12° ramp down to H 2116B anchor post.',
     },
     params: [
+      {
+        key: 'barrierSide',
+        label: 'Barrier Arrangement (Sec. A-A / B-B)',
+        type: 'select',
+        options: [
+          { value: 'double', label: 'Double-Sided Beam Barrier (Central Reservation)' },
+          { value: 'single', label: 'Single-Sided Beam Barrier (Roadside)' },
+        ],
+        default: 'double',
+      },
+      {
+        key: 'mountMethod',
+        label: 'Mounting Method (H 2126A)',
+        type: 'select',
+        options: [
+          { value: 'blocked', label: 'Blocked-Out (H 2125B Cleat + Strut)' },
+          { value: 'direct', label: 'Direct Mounting (Bolt to Post)' },
+        ],
+        default: 'blocked',
+      },
       {
         key: 'spans',
         label: 'Number of 4m Rail Units',
@@ -454,16 +811,15 @@ export const BEAM_BARRIER_MODELS = [
         default: '4000',
       },
       {
-        key: 'mounting',
-        label: 'Mounting Option (H 2126A)',
+        key: 'endDetail',
+        label: 'End Terminal (H 2113A / H 2117D)',
         type: 'select',
         options: [
-          { value: 'blocked_double', label: 'Blocked-Out Double (670 mm)' },
-          { value: 'blocked_single', label: 'Blocked-Out Single (350 mm)' },
-          { value: 'direct_double', label: 'Direct Double (280–300 mm)' },
-          { value: 'direct_single', label: 'Direct Single (140–150 mm)' },
+          { value: 'approach', label: 'Approach End Terminal (1:20 Flare + Ramp)' },
+          { value: 'both', label: 'Both Ends Terminal (1:20 Flare + Ramp)' },
+          { value: 'none', label: 'Open Run (No End Terminal)' },
         ],
-        default: 'blocked_double',
+        default: 'approach',
       },
       {
         key: 'postType',
@@ -487,15 +843,20 @@ export const BEAM_BARRIER_MODELS = [
       },
     ],
     build(p, mats) {
+      const rootGroup = new THREE.Group();
       const group = new THREE.Group();
+      rootGroup.add(group);
       const railUnits = Number(p.spans) || 2;
       const railSpanMm = 4000;
       const postSpacing = Number(p.postSpacing) || 4000;
       const postCount = (railUnits * railSpanMm) / postSpacing;
       const halfTotalSpan = (railUnits * railSpanMm) / 2;
       const beamCenterY = 600;
-      const mounting = p.mounting || 'blocked_double';
+      const barrierSide = p.barrierSide || (p.mounting?.includes('single') ? 'single' : 'double');
+      const mountMethod = p.mountMethod || (p.mounting?.includes('direct') ? 'direct' : 'blocked');
+      const mounting = `${mountMethod}_${barrierSide}`;
       const footingType = p.footingType || 'concrete';
+      const endDetail = p.endDetail || 'approach';
 
       // H 2126A Note 1: CHS posts are not suitable for single blocked-out mountings
       const chsFallback = mounting === 'blocked_single' && p.postType === 'chs';
@@ -516,7 +877,7 @@ export const BEAM_BARRIER_MODELS = [
       const postTopY = isBlocked ? 665 : 680;
       const postBottomY = postTopY - postSpec.len;
 
-      const { shape: wbeamShape, slopeSample } = createWBeamCrossSectionData();
+      const { shape: wbeamShape, ringPtsMm, slopeSample } = createWBeamCrossSectionData();
       const unitBeamLen = 4300;
       const railZOffsets = (() => {
         if (mounting === 'blocked_double') return [+250, -250];
@@ -598,9 +959,8 @@ export const BEAM_BARRIER_MODELS = [
           group.add(beamGroup);
         }
 
-        // H 2127B 8-Bolt Splice Joints at each interior 4.0 m rail splice (300 mm overlap)
-        for (let spliceIdx = 1; spliceIdx < railUnits; spliceIdx++) {
-          const postX = spliceIdx * railSpanMm - halfTotalSpan;
+        // H 2127B 8-Bolt Splice Joints at each interior 4.0 m rail splice (and at outer splice posts if end terminal attaches there)
+        const addSpliceAt = (postX) => {
           const colOffsets = [-108, +108];
           const webRows = [
             { ...slopeSample.innerMid, signV: +1 },
@@ -608,7 +968,6 @@ export const BEAM_BARRIER_MODELS = [
             { ...slopeSample.outerMid, signV: +1 },
             { ...slopeSample.outerMid, signV: -1 },
           ];
-
           for (const dx of colOffsets) {
             for (const row of webRows) {
               const faceU = row.u + 5.5;
@@ -616,7 +975,6 @@ export const BEAM_BARRIER_MODELS = [
               const nU = row.normalU * zSign;
               const nV = row.normalV * row.signV;
               const dirInward = new THREE.Vector3(0, -nV, -nU).normalize();
-
               addM16RoundHeadBolt(group, mats, {
                 headPosMm: {
                   x: postX + dx,
@@ -630,6 +988,16 @@ export const BEAM_BARRIER_MODELS = [
               });
             }
           }
+        };
+
+        for (let spliceIdx = 1; spliceIdx < railUnits; spliceIdx++) {
+          addSpliceAt(spliceIdx * railSpanMm - halfTotalSpan);
+        }
+        if (endDetail === 'approach' || endDetail === 'both') {
+          addSpliceAt(-halfTotalSpan);
+        }
+        if (endDetail === 'both') {
+          addSpliceAt(+halfTotalSpan);
         }
       }
 
@@ -665,20 +1033,16 @@ export const BEAM_BARRIER_MODELS = [
 
       const concFootingSize = postSpacing === 2000 ? 300 : 450;
 
-      for (let i = 0; i <= postCount; i++) {
-        const px = i * postSpacing - halfTotalSpan;
-        const distFromStart = i * postSpacing;
-        const isSplicePost = distFromStart > 0 && distFromStart < railUnits * railSpanMm && distFromStart % railSpanMm === 0;
-        const unitIdx = Math.min(railUnits - 1, Math.floor(distFromStart / railSpanMm));
-        const hasOuterLap = isSplicePost || unitIdx % 2 === 1;
-        const outerFaceOffsetMm = hasOuterLap ? 7.1 : 3.6;
+      const addPostAssembly = (px, { tag, zOffsetMm = 0, customFootingSize, railOverrideZOffsets, outerFaceOffsetMm = 3.6 }) => {
+        const effFootingSize = customFootingSize || concFootingSize;
+        const localRailZOffsets = railOverrideZOffsets || railZOffsets;
 
         addMesh(group, postGeo, mats.galvanizedSteel, {
           x: mm(px),
           y: mm(postBottomY),
-          z: 0,
-          name: `post-${i + 1}`,
-          label: `${postSpec.label} #${i + 1}`,
+          z: mm(zOffsetMm),
+          name: `post-${tag}`,
+          label: `${postSpec.label}`,
           dimsMm: `${postSpec.shape === 'rhs' ? `${postSpec.d}×${postSpec.b}×${postSpec.t}` : `Ø${postSpec.d}×${postSpec.t}`} × ${postSpec.len} mm`,
           materialName: 'Grade S275 Steel · Hot-Dip Galvanized (H 2123A / H 2124B / H 2129C)',
         });
@@ -686,8 +1050,8 @@ export const BEAM_BARRIER_MODELS = [
         addMesh(group, capGeo, mats.galvanizedSteel, {
           x: mm(px),
           y: mm(postSpec.shape === 'rhs' ? postTopY - 12 : postTopY),
-          z: 0,
-          name: `post-cap-${i + 1}`,
+          z: mm(zOffsetMm),
+          name: `post-cap-${tag}`,
           label: 'Waterproof Steel Post Cap',
           dimsMm:
             postSpec.shape === 'rhs'
@@ -697,22 +1061,22 @@ export const BEAM_BARRIER_MODELS = [
         });
 
         if (footingType === 'concrete') {
-          createConcreteFootingMm(group, concFootingSize, concFootingSize, 900, 0, mats, {
+          createConcreteFootingMm(group, effFootingSize, effFootingSize, 900, 0, mats, {
             x: mm(px),
-            z: 0,
+            z: mm(zOffsetMm),
             topY: 0,
             concreteGrade:
-              postSpacing === 2000
-                ? 'Grade 20/20 In-situ Concrete Footing (H 2129C · 300×300×900)'
+              effFootingSize === 300
+                ? 'Grade 20/20 In-situ Concrete Footing (H 2117D / H 2129C · 300×300×900)'
                 : 'Grade 20/20 In-situ Concrete Footing (H 2123A · 450×450×900)',
           });
         } else {
           createCylMm(group, 225, 225, 1200, earthFootingMat, {
             x: mm(px),
             y: mm(-600),
-            z: 0,
+            z: mm(zOffsetMm),
             isFooting: true,
-            name: `earth-footing-${i + 1}`,
+            name: `earth-footing-${tag}`,
             label: 'Compacted Earth Foundation (H 2124B)',
             dimsMm: `Embedded depth ${Math.abs(postBottomY)} mm in Compacted Earth`,
             materialName: 'Compacted Backfill / Selected Earth (H 2124B)',
@@ -721,14 +1085,21 @@ export const BEAM_BARRIER_MODELS = [
 
         if (isBlocked) {
           const postHalfB = postSpec.b / 2;
-          const strutZStart = isDouble ? -strutDoubleLen / 2 : -120;
+          const strutLenHere = isDouble
+            ? Math.round(Math.abs(localRailZOffsets[0] - localRailZOffsets[1]))
+            : strutSingleLen;
+          const localStrutGeo =
+            strutLenHere === (isDouble ? strutDoubleLen : strutSingleLen)
+              ? strutGeo
+              : createAngleGeo(75, 125, 9, strutLenHere);
+          const strutZStart = isDouble ? zOffsetMm - strutLenHere / 2 : zOffsetMm - 120;
           const strutGroup = new THREE.Group();
           strutGroup.position.set(mm(px + postHalfB), mm(postTopY), mm(strutZStart));
           strutGroup.scale.set(1, -1, 1);
-          addMesh(strutGroup, strutGeo, mats.galvanizedSteel, {
-            name: `strut-${i + 1}`,
+          addMesh(strutGroup, localStrutGeo, mats.galvanizedSteel, {
+            name: `strut-${tag}`,
             label: `H 2125B ${isDouble ? 'Double' : 'Single'} Strut`,
-            dimsMm: `75 × 125 × 9 mm L-angle × ${isDouble ? strutDoubleLen : strutSingleLen} mm`,
+            dimsMm: `75 × 125 × 9 mm L-angle × ${strutLenHere} mm`,
             materialName: 'Grade S275 Steel · Hot-Dip Galvanized (H 2125B)',
           });
           group.add(strutGroup);
@@ -743,7 +1114,7 @@ export const BEAM_BARRIER_MODELS = [
 
           for (const boltY of [630, 570]) {
             addM16HexBolt(group, mats, {
-              headPosMm: { x: px + postHalfB + 9, y: boltY, z: 0 },
+              headPosMm: { x: px + postHalfB + 9, y: boltY, z: zOffsetMm },
               boltDir: new THREE.Vector3(-1, 0, 0),
               shankLenMm: strutPostBoltLen,
               gripLenMm: postSpec.b + 9,
@@ -751,15 +1122,15 @@ export const BEAM_BARRIER_MODELS = [
             });
           }
 
-          for (const railZBase of railZOffsets) {
-            const zSign = railZBase >= 0 ? 1 : -1;
+          for (const railZBase of localRailZOffsets) {
+            const zSign = railZBase >= zOffsetMm ? 1 : -1;
             const cleatXRight = px + postHalfB;
 
             const cleatWrap = new THREE.Group();
             cleatWrap.position.set(mm(cleatXRight), mm(beamCenterY - cleatHeight / 2), mm(railZBase));
             cleatWrap.scale.set(-1, 1, zSign);
             addMesh(cleatWrap, cleatGeo, mats.galvanizedSteel, {
-              name: `cleat-${i + 1}-${zSign > 0 ? 'front' : 'rear'}`,
+              name: `cleat-${tag}-${zSign > 0 ? 'front' : 'rear'}`,
               label: 'H 2125B Steel Cleat',
               dimsMm: '72 × 45 × 9 mm L-angle × 320 mm',
               materialName: 'Grade S275 Steel · Hot-Dip Galvanized (H 2125B)',
@@ -795,7 +1166,7 @@ export const BEAM_BARRIER_MODELS = [
         } else {
           const halfD = postSpec.d / 2;
           addM16RoundHeadBolt(group, mats, {
-            headPosMm: { x: px, y: beamCenterY, z: halfD + outerFaceOffsetMm },
+            headPosMm: { x: px, y: beamCenterY, z: zOffsetMm + halfD + outerFaceOffsetMm },
             boltDir: new THREE.Vector3(0, 0, -1),
             shankLenMm: directBoltLen,
             nutOffsetMm: isDouble ? postSpec.d + outerFaceOffsetMm * 2 : postSpec.d + outerFaceOffsetMm,
@@ -803,9 +1174,149 @@ export const BEAM_BARRIER_MODELS = [
             withRubberCap: !isDouble,
           });
         }
+      };
+
+      for (let i = 0; i <= postCount; i++) {
+        const px = i * postSpacing - halfTotalSpan;
+        const distFromStart = i * postSpacing;
+        const isEndPostWithTerminal =
+          (i === 0 && (endDetail === 'approach' || endDetail === 'both')) ||
+          (i === postCount && endDetail === 'both');
+        const isSplicePost =
+          isEndPostWithTerminal ||
+          (distFromStart > 0 && distFromStart < railUnits * railSpanMm && distFromStart % railSpanMm === 0);
+        const unitIdx = Math.min(railUnits - 1, Math.floor(distFromStart / railSpanMm));
+        const hasOuterLap = isSplicePost || unitIdx % 2 === 1;
+        const outerFaceOffsetMm = hasOuterLap ? 7.1 : 3.6;
+        addPostAssembly(px, { tag: `${i + 1}`, outerFaceOffsetMm });
       }
 
-      const overallLen = railUnits * railSpanMm + 300;
+      // 3. Flared & Ramped End Terminals (H 2113A/14B/15A/16B Earth OR H 2117D/19E/20A/21/22 Concrete)
+      let minWorldX = -halfTotalSpan - 150;
+      let maxWorldX = +halfTotalSpan + 150;
+
+      const buildEndTerminal = (dirSign) => {
+        const xPost0 = dirSign < 0 ? -halfTotalSpan : +halfTotalSpan;
+        const endLabel = dirSign < 0 ? 'approach' : 'exit';
+        const xAt = (dx) => xPost0 + dirSign * dx;
+
+        const computeFlaredZ = (railZBase, dx, flareStartDx, minCoreHalf) => {
+          const zSign = railZBase >= 0 ? 1 : -1;
+          const flareOffset = Math.max(0, dx - flareStartDx) / 20;
+          const targetAbs = Math.abs(railZBase) - flareOffset;
+          if (!isDouble) return railZBase - zSign * flareOffset;
+          return zSign * Math.max(minCoreHalf, targetAbs);
+        };
+
+        if (footingType === 'concrete') {
+          const flareStart = 1000;
+          const post1Dx = 2000;
+          const rampStartDx = 2584;
+          const blockFaceDx = 3947;
+          const blockEndDx = 5747;
+          const pocketInDx = 4287;
+          const minCoreHalf = isDouble ? (isBlocked ? 93 : postSpec.d / 2) : 0;
+
+          minWorldX = Math.min(minWorldX, xAt(blockEndDx));
+          maxWorldX = Math.max(maxWorldX, xAt(blockEndDx));
+
+          const anchorRailZAtFace = [];
+          for (const railZBase of railZOffsets) {
+            const zSign = railZBase >= 0 ? 1 : -1;
+            const lapZ = railZBase + zSign * 3.6;
+            const z1000 = lapZ;
+            const z2584 = computeFlaredZ(lapZ, rampStartDx, flareStart, minCoreHalf);
+            const zPocket = computeFlaredZ(lapZ, pocketInDx, flareStart, minCoreHalf);
+            anchorRailZAtFace.push(computeFlaredZ(lapZ, blockFaceDx, flareStart, minCoreHalf));
+
+            const stations = [
+              { x: xAt(-150), y: beamCenterY, z: lapZ },
+              { x: xAt(flareStart), y: beamCenterY, z: z1000 },
+              { x: xAt(rampStartDx), y: beamCenterY, z: z2584 },
+              { x: xAt(pocketInDx), y: 213, z: zPocket },
+            ];
+            if (dirSign < 0) stations.reverse();
+            const endBeamGeo = createSegmentedWBeamGeo(stations, zSign, ringPtsMm);
+            addMesh(group, endBeamGeo, mats.galvanizedSteel, {
+              name: `end-beam-h2120a-${endLabel}-${zSign > 0 ? 'front' : 'rear'}`,
+              label: 'H 2120A Fabricated End Beam (1:20 Flare + 10° Ramp)',
+              dimsMm: '4300 mm cut-and-weld H 2120A terminal beam (R24/R10)',
+              materialName: 'Grade S275 Steel · Hot-Dip Galvanized (H 2120A)',
+            });
+          }
+
+          const z2000Offsets = railZOffsets.map((rz) =>
+            computeFlaredZ(rz + (rz >= 0 ? 3.6 : -3.6), post1Dx, flareStart, minCoreHalf)
+          );
+          const singleMidShiftZ = !isDouble ? z2000Offsets[0] - railZOffsets[0] : 0;
+          addPostAssembly(xAt(post1Dx), {
+            tag: `end-${endLabel}`,
+            zOffsetMm: singleMidShiftZ,
+            customFootingSize: 300,
+            railOverrideZOffsets: z2000Offsets,
+            outerFaceOffsetMm: 3.6,
+          });
+
+          addConcreteAnchorBlock(group, mats, {
+            xFaceMm: xAt(blockFaceDx),
+            dirSign,
+            isDouble,
+            isBlocked,
+            railFaceZMm: anchorRailZAtFace[0],
+            endLabel,
+          });
+        } else {
+          const flareStart = 200;
+          const rampStartDx = 271;
+          const anchorDx = 3882;
+          const anchorUseRhs = effPostType === 'rhs';
+          const minCoreHalf = isDouble ? (anchorUseRhs ? 52 : 60) : 0;
+
+          minWorldX = Math.min(minWorldX, xAt(anchorDx + 250));
+          maxWorldX = Math.max(maxWorldX, xAt(anchorDx + 250));
+
+          const zAtAnchor = [];
+          for (const railZBase of railZOffsets) {
+            const zSign = railZBase >= 0 ? 1 : -1;
+            const lapZ = railZBase + zSign * 3.6;
+            const z271 = computeFlaredZ(lapZ, rampStartDx, flareStart, minCoreHalf);
+            const z3882 = computeFlaredZ(lapZ, anchorDx, flareStart, minCoreHalf);
+            zAtAnchor.push(z3882);
+
+            const stations = [
+              { x: xAt(-150), y: beamCenterY, z: lapZ },
+              { x: xAt(flareStart), y: beamCenterY, z: lapZ },
+              { x: xAt(rampStartDx), y: beamCenterY, z: z271 },
+              { x: xAt(anchorDx), y: -168, z: z3882 },
+            ];
+            if (dirSign < 0) stations.reverse();
+            const endBeamGeo = createSegmentedWBeamGeo(stations, zSign, ringPtsMm);
+            addMesh(group, endBeamGeo, mats.galvanizedSteel, {
+              name: `end-beam-h2115a-${endLabel}-${zSign > 0 ? 'front' : 'rear'}`,
+              label: 'H 2115A Fabricated End Beam (1:20 Flare + 12° Ramp)',
+              dimsMm: '3882 mm cut-and-weld H 2115A terminal beam (768 mm drop)',
+              materialName: 'Grade S275 Steel · Hot-Dip Galvanized (H 2115A)',
+            });
+          }
+
+          const anchorPostZ = isDouble ? 0 : zAtAnchor[0] - (anchorUseRhs ? 50 : 57.5);
+          addEarthAnchorPost(group, mats, earthFootingMat, {
+            xMm: xAt(anchorDx),
+            zMm: anchorPostZ,
+            useRhs: anchorUseRhs,
+            isDouble,
+            endLabel,
+          });
+        }
+      };
+
+      if (endDetail === 'approach' || endDetail === 'both') buildEndTerminal(-1);
+      if (endDetail === 'both') buildEndTerminal(+1);
+
+      const midXMm = (minWorldX + maxWorldX) * 0.5;
+      group.position.x = mm(-midXMm);
+
+      const overallLen = Math.round(maxWorldX - minWorldX);
       const totalWidth = isBlocked
         ? isDouble
           ? 670
@@ -821,15 +1332,21 @@ export const BEAM_BARRIER_MODELS = [
             : mounting === 'direct_double'
               ? `Direct Double (${totalWidth} mm)`
               : `Direct Single (${totalWidth} mm + Rubber Cap)`;
+      const endDesc =
+        endDetail === 'none'
+          ? ''
+          : footingType === 'concrete'
+            ? ` · H 2117D/20A End + H ${isDouble ? '2121' : '2122'} Anchor Block`
+            : ' · H 2113A/15A End + H 2116B Anchor Post';
 
       return {
-        group,
+        group: rootGroup,
         dimensionsMm: {
           length: overallLen,
           width: totalWidth,
-          height: beamCenterY + 156, // 756 mm above ground (top of cleat/beam)
+          height: beamCenterY + 156,
         },
-        summary: `${railUnits} rail(s) (${postCount + 1} posts @ ${postSpacing} mm c/c${postSpacing === 2000 ? ' H 2129C' : ''}) · ${mountingDesc} · ${postSpec.label} · ${footingType === 'concrete' ? `Concrete ${concFootingSize}×${concFootingSize}` : 'Compacted Earth'}`,
+        summary: `${railUnits} rail(s) (${postCount + 1} main posts @ ${postSpacing} mm c/c${postSpacing === 2000 ? ' H 2129C' : ''})${endDesc} · ${mountingDesc} · ${postSpec.label}`,
       };
     },
   },
