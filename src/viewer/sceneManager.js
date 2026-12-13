@@ -406,17 +406,11 @@ export class HyDSceneManager {
     this.modelRoot.add(this.activeModelGroup);
 
     // Align optional HK Roadside context to the active furniture type:
-    // - H 2104/1C sits on the carriageway (road top y=0) with its rear face (-0.1925m) touching the kerb (+0.41m)
-    // - H 2104/2A sits on the carriageway (road top y=0) with its rear toe (-0.310m) touching the kerb (+0.41m)
-    if (modelDef.id === 'h2104_1c') {
-      this.roadsideGroup.position.set(0, 0.125, -0.6025);
-      this.roadLine.position.z = 0.92;
-    } else if (modelDef.id === 'h2104_2a') {
-      this.roadsideGroup.position.set(0, 0.125, -0.72);
-      this.roadLine.position.z = 1.15;
-    } else if (modelDef.id === 'h2103') {
-      this.roadsideGroup.position.set(0, 0.125, -0.7475);
-      this.roadLine.position.z = 1.18;
+    // Footpath kerb front face sits at z = +0.41 m, road top at y = -0.125 m
+    if (modelDef.id === 'h2104') {
+      const halfWidthM = (built.dimensionsMm?.width || 385) / 2000;
+      this.roadsideGroup.position.set(0, 0.125, -(0.41 + halfWidthM));
+      this.roadLine.position.z = Math.max(0.92, halfWidthM + 0.78);
     } else {
       this.roadsideGroup.position.set(0, 0, 0);
       this.roadLine.position.z = 0.92;

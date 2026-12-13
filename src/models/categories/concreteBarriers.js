@@ -776,6 +776,7 @@ function buildH2103RawRing(xMm, embedmentMm) {
   if (xMm > 7830) {
     const uNose = THREE.MathUtils.clamp((xMm - 7830) / 170, 0, 1);
     const ring7830 = buildH2103RawRing(7830, embedmentMm);
+    const xScale7830 = THREE.MathUtils.lerp(1, 170 / 174, uNose);
     const yShelf = embedmentMm > 0 ? -Math.min(3, embedmentMm * 0.15) : 0;
     const out = [
       new THREE.Vector2(dBaseL, -embedmentMm),
@@ -784,7 +785,7 @@ function buildH2103RawRing(xMm, embedmentMm) {
     ];
     for (let idx = 2; idx < ring7830.length; idx++) {
       const pt = ring7830[idx];
-      out.push(new THREE.Vector2(THREE.MathUtils.lerp(pt.x, 150, uNose), THREE.MathUtils.lerp(pt.y, 0, uNose)));
+      out.push(new THREE.Vector2(pt.x * xScale7830, THREE.MathUtils.lerp(pt.y, 0, uNose)));
     }
     out.push(new THREE.Vector2(dBaseL, yShelf));
     return out;
@@ -981,226 +982,358 @@ function createH2103SegmentGeo(xStartMm, xEndMm, embedmentMm = 250, { hasFemaleK
 // Exported Concrete Profile & Median Barrier Models
 // ============================================================================
 
+function createSingleFacedUnitGeos() {
+  const shapeFull = createSingleFacedShape({ notch: false, bottomCut: false });
+  const shapeCut = createSingleFacedShape({ notch: false, bottomCut: true });
+  const shapeCutNotch = createSingleFacedShape({ notch: true, bottomCut: true });
+
+  const slices = [
+    { shape: shapeFull, start: 0, len: 175 },
+    { shape: shapeCut, start: 175, len: 25 },
+    { shape: shapeCutNotch, start: 200, len: 100 },
+    { shape: shapeCut, start: 300, len: 400 },
+    { shape: shapeCutNotch, start: 700, len: 100 },
+    { shape: shapeCut, start: 800, len: 25 },
+    { shape: shapeFull, start: 825, len: 175 },
+  ];
+
+  const barrierGeo = buildExtrudedConcreteUnit(
+    slices,
+    [250, 750],
+    { topWidthMm: 100, botWidthMm: 80, yBotMm: 670, yTopMm: 750, zStartMm: -192.5, zEndMm: -142.6 },
+    [
+      { xSolidMm: 175, xCutStartMm: 225, zRearMm: -192.5, zCutMm: -32.5 },
+      { xSolidMm: 825, xCutStartMm: 775, zRearMm: -192.5, zCutMm: -32.5 },
+    ]
+  );
+  const hookGeo = createLiftingHookLoopGeo(72);
+  const a393Geo = createA393SheetGeo({
+    fBot: new THREE.Vector2(192.5, -250),
+    fToe: new THREE.Vector2(192.5, 0),
+    fElbow: new THREE.Vector2(-14.5, 300),
+    fTop: new THREE.Vector2(-67.5, 800),
+  });
+
+  return { barrierGeo, hookGeo, a393Geo };
+}
+
+function appendSingleFacedRun(parent, mats, geos, { units, gap, startX, zCenterMm = 0, flipZ = false }) {
+  const unitLen = 1000;
+  for (let i = 0; i < units; i++) {
+    const ux = startX + i * (unitLen + gap);
+    const unitGroup = new THREE.Group();
+    unitGroup.position.set(mm(flipZ ? ux + unitLen : ux), 0, mm(zCenterMm));
+    if (flipZ) unitGroup.rotation.y = Math.PI;
+
+    addMesh(unitGroup, geos.barrierGeo, mats.concreteExposed, {
+      name: `concrete_barrier_unit_${flipZ ? 'rear_' : ''}${i}`,
+      label: 'Precast Concrete Barrier (Single Faced · H 2104/1C)',
+      dimsMm: '1000 × 385 × 1050 mm (R250/R40, 250 mm embedded)',
+      materialName: 'Grade 30/20 Precast Concrete + BS 4483 Type A393 Fabric',
+    });
+
+    addMesh(unitGroup, geos.a393Geo, mats.rebarSteel, {
+      name: `a393_mesh_${flipZ ? 'rear_' : ''}${i}`,
+      label: 'BS 4483 Type A393 Steel Fabric',
+      dimsMm: 'Ø10 mm @ 200×200 mm · 60 mm Cover',
+      materialName: 'Welded Steel Fabric to BS 4483 Type A393',
+    });
+
+    for (const hx of [250, 750]) {
+      addMesh(unitGroup, geos.hookGeo, mats.rebarSteel, {
+        x: mm(hx),
+        y: mm(765),
+        z: -mm(192.5 - 10),
+        name: 'lifting_bar',
+        label: 'Ø12 M.S. Permanent Lifting Bar',
+        dimsMm: 'Ø12 mm Bar (in 100×50×70 mm recess)',
+        materialName: 'Grade 250 Mild Steel (Wrapped w/ Anti-Corrosion Tape)',
+      });
+    }
+
+    parent.add(unitGroup);
+  }
+}
+
 export const CONCRETE_BARRIER_MODELS = [
   {
-    id: 'h2104_1c',
-    drawingNo: 'H 2104/1C',
-    title: 'Precast Concrete Profile Barrier — Single Faced',
+    id: 'h2104',
+    drawingNo: 'H 2103 – H 2105/2',
+    title: 'Concrete Profile Barrier',
     category: 'Concrete Profile & Median Barriers',
     pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2104-1c.pdf',
-    description: 'Standard precast Grade 30/20 single-faced concrete New Jersey profile barrier (1000mm unit length, R250/R40 profile fillets, recessed lifting hook pockets).',
+    description:
+      'Complete precast Grade 30/20 New Jersey concrete profile barrier family (R250/R40 fillets, 250mm fixed embedment, BS 4483 A393 mesh & Ø12 lifting bars) covering H 2104/1C Single Faced, H 2104/2A Double Faced, H 2103 1:10 Terminal Section, and H 2105/2 Double Barrier with Granular or Planter Infill.',
     specs: {
-      steel: 'Welded Steel Fabric BS 4483 Type A 393 (60mm cover) + 2× Ø12 M.S. Lifting Bars',
-      concrete: 'Grade 30/20 (Class F5 exposed, F3 transverse joints)',
-      finish: 'Smooth precast steel-mould finish (R250 / R40 fillets + 50mm rear chamfer)',
-      notes: '385mm base width, 125mm top width, 250mm embedment below carriageway, recessed lifting hook pockets @ 500mm c/c.',
+      steel: 'BS 4483 Type A393 Welded Fabric (60mm cover) + 2× Ø12 M.S. Lifting Bars · 90×40/80×30 shear keys (Double / Terminal)',
+      concrete: 'Grade 30/20 Precast + 50mm Grade 30/20 Topping (H 2105/2), Class F5 exposed, F3 joints, 250mm fixed embedment',
+      finish: 'Smooth precast steel-mould finish (R250/R40 fillets) · 0.25mm polyethylene sheeting & 20×20 joint sealant (H 2105/2)',
+      notes: 'H 2104/1C (385×1050), H 2104/2A (620×1050), H 2103 (8×1000mm 1:10 taper to 170mm min base), H 2105/2 (granular/planter infill + 50×50 rebate).',
     },
     params: [
-      { key: 'units', label: 'Precast Units (1000mm/unit)', type: 'range', min: 1, max: 5, step: 1, default: 3, unit: 'units' },
-      { key: 'jointGap', label: 'Sealant Joint Gap', type: 'range', min: 10, max: 25, step: 5, default: 15, unit: 'mm' },
+      {
+        key: 'barrierVariant',
+        label: 'Barrier Type (H 2103 – H 2105/2)',
+        type: 'select',
+        options: [
+          { value: 'single', label: 'Single Faced (H 2104/1C)' },
+          { value: 'double', label: 'Double Faced (H 2104/2A)' },
+          { value: 'terminal', label: 'Terminal Section 1:10 Taper (H 2103)' },
+          { value: 'infill', label: 'With Granular / Planter Infill (H 2105/2)' },
+        ],
+        default: 'single',
+      },
+      {
+        key: 'units',
+        label: 'Precast Units (1000mm/unit)',
+        type: 'range',
+        min: 1,
+        max: 5,
+        step: 1,
+        default: 3,
+        unit: 'units',
+        showWhen: (p) => p.barrierVariant !== 'terminal',
+      },
+      {
+        key: 'jointGap',
+        label: 'Sealant Joint Gap',
+        type: 'range',
+        min: 10,
+        max: 25,
+        step: 5,
+        default: 15,
+        unit: 'mm',
+      },
+      {
+        key: 'infillWidth',
+        label: 'Infill Core Width (H 2105/2)',
+        type: 'range',
+        min: 400,
+        max: 1400,
+        step: 100,
+        default: 600,
+        unit: 'mm',
+        showWhen: (p) => p.barrierVariant === 'infill',
+      },
+      {
+        key: 'infillType',
+        label: 'Infill & Topping (H 2105/2 Note 4)',
+        type: 'select',
+        options: [
+          { value: 'granular', label: 'Compacted Granular Fill + 50mm Concrete Topping' },
+          { value: 'planter', label: 'Planter Soil Infill (Note 4 Open Top)' },
+        ],
+        default: 'granular',
+        showWhen: (p) => p.barrierVariant === 'infill',
+      },
     ],
     build(params, mats) {
       const group = new THREE.Group();
-      const units = Number(params.units);
-      const gap = Number(params.jointGap);
+      const variant = params.barrierVariant || 'single';
+      const units = variant === 'terminal' ? 8 : (Number(params.units) || 3);
+      const gap = Number(params.jointGap) || 15;
       const unitLen = 1000;
       const totalL = units * unitLen + (units - 1) * gap;
       const startX = -totalL / 2;
 
-      const shapeFull = createSingleFacedShape({ notch: false, bottomCut: false });
-      const shapeCut = createSingleFacedShape({ notch: false, bottomCut: true });
-      const shapeCutNotch = createSingleFacedShape({ notch: true, bottomCut: true });
+      if (variant === 'single') {
+        const geos = createSingleFacedUnitGeos();
+        appendSingleFacedRun(group, mats, geos, { units, gap, startX, zCenterMm: 0, flipZ: false });
+        return {
+          group,
+          dimensionsMm: { length: totalL, width: 385, height: 1050 },
+          summary: `${units} × H 2104/1C Single-Faced unit(s) · R250/R40 profile · 250mm embedment`,
+        };
+      }
 
-      const slices = [
-        { shape: shapeFull, start: 0, len: 175 },
-        { shape: shapeCut, start: 175, len: 25 },
-        { shape: shapeCutNotch, start: 200, len: 100 },
-        { shape: shapeCut, start: 300, len: 400 },
-        { shape: shapeCutNotch, start: 700, len: 100 },
-        { shape: shapeCut, start: 800, len: 25 },
-        { shape: shapeFull, start: 825, len: 175 },
-      ];
+      if (variant === 'double') {
+        const barrierGeo = createDoubleFacedUnitGeo();
+        const hookGeo = createLiftingHookLoopGeo(0);
+        const a393Geo = createDoubleFacedA393MeshGeo();
 
-      const barrierGeo = buildExtrudedConcreteUnit(
-        slices,
-        [250, 750],
-        { topWidthMm: 100, botWidthMm: 80, yBotMm: 670, yTopMm: 750, zStartMm: -192.5, zEndMm: -142.6 },
-        [
-          { xSolidMm: 175, xCutStartMm: 225, zRearMm: -192.5, zCutMm: -32.5 },
-          { xSolidMm: 825, xCutStartMm: 775, zRearMm: -192.5, zCutMm: -32.5 },
-        ]
-      );
-      const hookGeo = createLiftingHookLoopGeo(72);
-      const a393Geo = createA393SheetGeo({
-        fBot: new THREE.Vector2(192.5, -250),
-        fToe: new THREE.Vector2(192.5, 0),
-        fElbow: new THREE.Vector2(-14.5, 300),
-        fTop: new THREE.Vector2(-67.5, 800),
+        for (let i = 0; i < units; i++) {
+          const ux = startX + i * (unitLen + gap);
+          addMesh(group, barrierGeo, mats.concreteExposed, {
+            x: mm(ux),
+            name: `double_barrier_${i}`,
+            label: 'Precast Concrete Barrier (Double Faced · H 2104/2A)',
+            dimsMm: '1000 × 620 × 1050 mm (R250/R40, 90×40 / 80×30 Shear Keys)',
+            materialName: 'Grade 30/20 Precast Concrete + BS 4483 Type A393 Fabric',
+          });
+
+          addMesh(group, a393Geo, mats.rebarSteel, {
+            x: mm(ux),
+            name: `a393_mesh_${i}`,
+            label: 'BS 4483 Type A393 Steel Fabric (Double-Sided)',
+            dimsMm: '2× Ø10 mm @ 200×200 mm · 60 mm Cover',
+            materialName: 'Welded Steel Fabric to BS 4483 Type A393',
+          });
+
+          for (const hx of [250, 750]) {
+            addMesh(group, hookGeo, mats.rebarSteel, {
+              x: mm(ux + hx),
+              y: mm(765),
+              z: 0,
+              name: 'lifting_bar',
+              label: 'Ø12 M.S. Permanent Lifting Bar',
+              dimsMm: 'Ø12 mm Bar (in 100×70×70 mm recess)',
+              materialName: 'Grade 250 Mild Steel (Wrapped w/ Anti-Corrosion Tape)',
+            });
+          }
+        }
+
+        return {
+          group,
+          dimensionsMm: { length: totalL, width: 620, height: 1050 },
+          summary: `${units} × H 2104/2A Double-Faced unit(s) · 620mm base → 200mm top · R250/R40`,
+        };
+      }
+
+      if (variant === 'terminal') {
+        const embedmentMm = 250;
+        const widthAtMm = (x) =>
+          x <= 5000
+            ? Math.round(675 - 105 * (x / 5000))
+            : Math.round(Math.max(170, 150 + 1.4 * 800 * (1 - x / 8000)));
+
+        for (let i = 0; i < units; i++) {
+          const x0 = i * unitLen;
+          const x1 = (i + 1) * unitLen;
+          const ux = startX + i * (unitLen + gap);
+          const h0 = Math.round(800 * (1 - x0 / 8000));
+          const h1 = Math.round(800 * (1 - x1 / 8000));
+          const w0 = widthAtMm(x0);
+          const w1 = widthAtMm(x1);
+          const unitGeo = createH2103SegmentGeo(x0, x1, embedmentMm, {
+            hasFemaleKey: true,
+            hasMaleKey: i < units - 1,
+          });
+
+          addMesh(group, unitGeo, mats.concreteExposed, {
+            x: mm(ux),
+            name: `concrete_terminal_unit_${i}`,
+            label: `Terminal Concrete Barrier Unit #${i + 1} (H 2103)`,
+            dimsMm: `1000 × ${w0}→${w1} mm · Height ${h0}→${h1} mm (+${embedmentMm} mm base, 90×40/80×30 keys)`,
+            materialName: 'Grade 30/20 Precast Concrete (250R / 40R Fillets)',
+          });
+        }
+
+        return {
+          group,
+          dimensionsMm: { length: totalL, width: 675, height: 1050 },
+          summary: `H 2103 Terminal · 8 precast units (${gap}mm joints) · 1:10 taper to ground`,
+        };
+      }
+
+      // variant === 'infill' — HyD Drawing No. H 2105/2
+      const infillWidth = Number(params.infillWidth) || 600;
+      const infillType = params.infillType || 'granular';
+      const isGranular = infillType === 'granular';
+      const halfInfill = infillWidth / 2;
+      const totalWidth = 385 + infillWidth + 385;
+
+      const geos = createSingleFacedUnitGeos();
+      // Right (+Z traffic-facing) and Left (-Z traffic-facing) H 2104/1C barriers back-to-back across infill core
+      appendSingleFacedRun(group, mats, geos, {
+        units,
+        gap,
+        startX,
+        zCenterMm: +(halfInfill + 192.5),
+        flipZ: false,
+      });
+      appendSingleFacedRun(group, mats, geos, {
+        units,
+        gap,
+        startX,
+        zCenterMm: -(halfInfill + 192.5),
+        flipZ: true,
       });
 
-      for (let i = 0; i < units; i++) {
-        const ux = startX + i * (unitLen + gap);
-        addMesh(group, barrierGeo, mats.concreteExposed, {
-          x: mm(ux),
-          name: `concrete_barrier_unit_${i}`,
-          label: 'Precast Concrete Barrier (Single Faced)',
-          dimsMm: '1000 × 385 × 1050 mm (R250/R40, 250 mm embedded)',
-          materialName: 'Grade 30/20 Precast Concrete + BS 4483 Type A393 Fabric',
+      // 0.25mm Polyethylene sheeting lining inner concrete walls and base (H 2105/2 Note 3)
+      const polyMat = new THREE.MeshStandardMaterial({
+        color: 0x1b212c,
+        metalness: 0.15,
+        roughness: 0.42,
+      });
+      const sheetWallH = isGranular ? 1000 : 950;
+      const sheetWallGeo = new THREE.BoxGeometry(mm(totalL), mm(sheetWallH), mm(4));
+      for (const sSign of [-1, +1]) {
+        addMesh(group, sheetWallGeo, polyMat, {
+          x: 0,
+          y: mm(-250 + sheetWallH / 2),
+          z: mm(sSign * (halfInfill - 2)),
+          name: `poly_sheeting_wall_${sSign > 0 ? 'front' : 'rear'}`,
+          label: '0.25 mm Polyethylene Sheeting (H 2105/2)',
+          dimsMm: `${totalL} × ${sheetWallH} × 0.25 mm liner`,
+          materialName: '0.25 mm Nominal Polyethylene Sheeting (H 2105/2 Note 3)',
+        });
+      }
+      const sheetBotGeo = new THREE.BoxGeometry(mm(totalL), mm(4), mm(infillWidth));
+      addMesh(group, sheetBotGeo, polyMat, {
+        x: 0,
+        y: mm(-248),
+        z: 0,
+        name: 'poly_sheeting_base',
+        label: '0.25 mm Polyethylene Base Sheeting (H 2105/2)',
+        dimsMm: `${totalL} × ${infillWidth} × 0.25 mm liner`,
+        materialName: '0.25 mm Nominal Polyethylene Sheeting (H 2105/2 Note 3)',
+      });
+
+      // Core infill: Compacted Granular Fill (H 2105/2) OR Planter Soil Infill (Note 4)
+      const coreTopY = isGranular ? 748 : 700;
+      const coreH = coreTopY - -246;
+      const coreW = Math.max(20, infillWidth - 8);
+      const fillMat = new THREE.MeshStandardMaterial(
+        isGranular
+          ? { color: 0x8f8272, metalness: 0.02, roughness: 0.96 }
+          : { color: 0x4c3a28, metalness: 0.0, roughness: 0.98 }
+      );
+      const fillGeo = new THREE.BoxGeometry(mm(totalL), mm(coreH), mm(coreW));
+      addMesh(group, fillGeo, fillMat, {
+        x: 0,
+        y: mm(-246 + coreH / 2),
+        z: 0,
+        name: isGranular ? 'granular_infill_core' : 'planter_soil_core',
+        label: isGranular ? 'Compacted Granular Fill (H 2105/2)' : 'Planter Soil Infill (H 2105/2 Note 4)',
+        dimsMm: `${totalL} × ${infillWidth} × ${Math.round(coreH)} mm`,
+        materialName: isGranular
+          ? 'Compacted Selected Granular Fill (H 2105/2)'
+          : 'Topsoil / Planter Soil Infill (H 2105/2 Note 4)',
+      });
+
+      if (isGranular) {
+        // 50mm Grade 30/20 concrete topping seated inside the 50×50 rebates, bordered by 20×20 joint sealant
+        const toppingWidth = infillWidth + 60; // Laps 30mm into each 50×50 rebate, leaving 20mm outer gap for 20×20 sealant
+        const toppingGeo = new THREE.BoxGeometry(mm(totalL), mm(50), mm(toppingWidth));
+        addMesh(group, toppingGeo, mats.concreteExposed, {
+          x: 0,
+          y: mm(775),
+          z: 0,
+          name: 'concrete_topping_50',
+          label: '50 mm Grade 30/20 Concrete Topping (H 2105/2)',
+          dimsMm: `${totalL} × ${toppingWidth} × 50 mm thk`,
+          materialName: 'Grade 30/20 In-situ Concrete Topping (H 2105/2)',
         });
 
-        addMesh(group, a393Geo, mats.rebarSteel, {
-          x: mm(ux),
-          name: `a393_mesh_${i}`,
-          label: 'BS 4483 Type A393 Steel Fabric',
-          dimsMm: 'Ø10 mm @ 200×200 mm · 60 mm Cover',
-          materialName: 'Welded Steel Fabric to BS 4483 Type A393',
-        });
-
-        for (const hx of [250, 750]) {
-          addMesh(group, hookGeo, mats.rebarSteel, {
-            x: mm(ux + hx),
-            y: mm(765),
-            z: -mm(192.5 - 10),
-            name: 'lifting_bar',
-            label: 'Ø12 M.S. Permanent Lifting Bar',
-            dimsMm: 'Ø12 mm Bar (in 100×50×70 mm recess)',
-            materialName: 'Grade 250 Mild Steel (Wrapped w/ Anti-Corrosion Tape)',
+        // 2× 20×20 mm Joint Sealant along both top edges of the 50×50 rebates
+        const sealantGeo = new THREE.BoxGeometry(mm(totalL), mm(20), mm(20));
+        for (const sSign of [-1, +1]) {
+          addMesh(group, sealantGeo, mats.darkSteel, {
+            x: 0,
+            y: mm(790),
+            z: mm(sSign * (halfInfill + 40)),
+            name: `top_joint_sealant_${sSign > 0 ? 'front' : 'rear'}`,
+            label: '20×20 mm Joint Sealant (H 2105/2)',
+            dimsMm: `${totalL} × 20 × 20 mm elastomeric sealant`,
+            materialName: 'Elastomeric Joint Sealant 20×20 mm (H 2105/2)',
           });
         }
       }
 
       return {
         group,
-        dimensionsMm: { length: totalL, width: 385, height: 1050 },
-        summary: `${units} precast unit(s) · R250/R40 profile · Recessed lifting pockets`,
-      };
-    },
-  },
-
-  {
-    id: 'h2104_2a',
-    drawingNo: 'H 2104/2A',
-    title: 'Precast Concrete Profile Barrier — Double Faced',
-    category: 'Concrete Profile & Median Barriers',
-    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2104-2a.pdf',
-    description: 'Symmetric double-faced precast concrete median profile barrier (Grade 30/20, 620mm base, 200mm top, R250/R40 fillets, recessed lifting pockets).',
-    specs: {
-      steel: 'Welded Steel Fabric BS 4483 Type A 393 (60mm cover) + 2× Ø12 M.S. Lifting Bars',
-      concrete: 'Grade 30/20 (Class F5 exposed, F3 joints)',
-      finish: 'Double-faced New Jersey profile (R250 / R40 fillets)',
-      notes: '1000mm unit length; 250mm embedded below carriageway; recessed hook pockets @ 500mm c/c.',
-    },
-    params: [
-      { key: 'units', label: 'Precast Units (1000mm/unit)', type: 'range', min: 1, max: 5, step: 1, default: 3, unit: 'units' },
-      { key: 'jointGap', label: 'Sealant Joint Gap', type: 'range', min: 10, max: 25, step: 5, default: 15, unit: 'mm' },
-    ],
-    build(params, mats) {
-      const group = new THREE.Group();
-      const units = Number(params.units);
-      const gap = Number(params.jointGap);
-      const unitLen = 1000;
-      const totalL = units * unitLen + (units - 1) * gap;
-      const startX = -totalL / 2;
-
-      const barrierGeo = createDoubleFacedUnitGeo();
-      const hookGeo = createLiftingHookLoopGeo(0);
-      const a393Geo = createDoubleFacedA393MeshGeo();
-
-      for (let i = 0; i < units; i++) {
-        const ux = startX + i * (unitLen + gap);
-        addMesh(group, barrierGeo, mats.concreteExposed, {
-          x: mm(ux),
-          name: `double_barrier_${i}`,
-          label: 'Precast Concrete Barrier (Double Faced)',
-          dimsMm: '1000 × 620 × 1050 mm (R250/R40, 90×40 / 80×30 Shear Keys)',
-          materialName: 'Grade 30/20 Precast Concrete + BS 4483 Type A393 Fabric',
-        });
-
-        addMesh(group, a393Geo, mats.rebarSteel, {
-          x: mm(ux),
-          name: `a393_mesh_${i}`,
-          label: 'BS 4483 Type A393 Steel Fabric (Double-Sided)',
-          dimsMm: '2× Ø10 mm @ 200×200 mm · 60 mm Cover',
-          materialName: 'Welded Steel Fabric to BS 4483 Type A393',
-        });
-
-        for (const hx of [250, 750]) {
-          addMesh(group, hookGeo, mats.rebarSteel, {
-            x: mm(ux + hx),
-            y: mm(765),
-            z: 0,
-            name: 'lifting_bar',
-            label: 'Ø12 M.S. Permanent Lifting Bar',
-            dimsMm: 'Ø12 mm Bar (in 100×70×70 mm recess)',
-            materialName: 'Grade 250 Mild Steel (Wrapped w/ Anti-Corrosion Tape)',
-          });
-        }
-      }
-
-      return {
-        group,
-        dimensionsMm: { length: totalL, width: 620, height: 1050 },
-        summary: `${units} double-faced unit(s) · 620mm base → 200mm top · R250/R40`,
-      };
-    },
-  },
-
-  {
-    id: 'h2103',
-    drawingNo: 'H 2103',
-    title: 'Concrete Profile Barrier — Terminal Section',
-    category: 'Concrete Profile & Median Barriers',
-    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2103.pdf',
-    description: 'Eight 1000mm precast concrete terminal units tapering progressively at 1:10 from 800mm height (675mm base) down to ground level (min 170mm buried footing at nose) with 90×40 / 80×30 shear keys.',
-    specs: {
-      steel: 'Interlocking 90×40 / 80×30 shear keys + site dowels (connects to H 2104 barrier run)',
-      concrete: 'Grade 30/20 (Class F5 exposed, F3 transverse joints @ 1000mm c/c with shear keys)',
-      finish: 'Smooth steel-mould finish (250R / 40R typical fillets, 1:10 taper)',
-      notes: '8 × 1000mm precast sections; 250mm embedment below carriageway; footing tapers 675→570→430→290→170mm min at nose; interlocking 90×40 / 80×30 shear keys.',
-    },
-    params: [
-      { key: 'jointGap', label: 'Sealant Joint Gap', type: 'range', min: 10, max: 25, step: 5, default: 15, unit: 'mm' },
-    ],
-    build(params, mats) {
-      const group = new THREE.Group();
-      const units = 8;
-      const unitLen = 1000;
-      const gap = Number(params.jointGap);
-      const embedmentMm = 250;
-      const totalL = units * unitLen + (units - 1) * gap;
-      const startX = -totalL / 2;
-
-      const widthAtMm = (x) =>
-        x <= 5000
-          ? Math.round(675 - 105 * (x / 5000))
-          : Math.round(Math.max(170, 150 + 1.4 * 800 * (1 - x / 8000)));
-
-      for (let i = 0; i < units; i++) {
-        const x0 = i * unitLen;
-        const x1 = (i + 1) * unitLen;
-        const ux = startX + i * (unitLen + gap);
-        const h0 = Math.round(800 * (1 - x0 / 8000));
-        const h1 = Math.round(800 * (1 - x1 / 8000));
-        const w0 = widthAtMm(x0);
-        const w1 = widthAtMm(x1);
-        const unitGeo = createH2103SegmentGeo(x0, x1, embedmentMm, {
-          hasFemaleKey: true,
-          hasMaleKey: i < units - 1,
-        });
-
-        addMesh(group, unitGeo, mats.concreteExposed, {
-          x: mm(ux),
-          name: `concrete_terminal_unit_${i}`,
-          label: `Terminal Concrete Barrier Unit #${i + 1}`,
-          dimsMm: `1000 × ${w0}→${w1} mm · Height ${h0}→${h1} mm (+${embedmentMm} mm base, 90×40/80×30 keys)`,
-          materialName: 'Grade 30/20 Precast Concrete (250R / 40R Fillets)',
-        });
-      }
-
-      return {
-        group,
-        dimensionsMm: { length: totalL, width: 675, height: 800 + embedmentMm },
-        summary: `8 precast units (1000mm each, ${gap}mm joints) · 1:10 taper to ground`,
+        dimensionsMm: { length: totalL, width: totalWidth, height: 1050 },
+        summary: `H 2105/2 With ${isGranular ? 'Granular Fill + 50mm Topping' : 'Planter Soil'} · ${infillWidth}mm infill · ${units} pair(s)`,
       };
     },
   },

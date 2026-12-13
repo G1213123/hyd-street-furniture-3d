@@ -49,8 +49,8 @@ export const STREETSCAPE_ASSEMBLY_MODELS = [
       group.add(mSign.group);
 
       if (params.includeBarrier) {
-        const barrierDef = CONCRETE_BARRIER_MODELS.find((m) => m.id === 'h2104_1c');
-        const mBarrier = barrierDef.build({ units: 4, jointGap: 15 }, mats);
+        const barrierDef = CONCRETE_BARRIER_MODELS.find((m) => m.id === 'h2104');
+        const mBarrier = barrierDef.build({ barrierVariant: 'single', units: 4, jointGap: 15 }, mats);
         // Align barrier vertical rear face (-0.1925m) flush against kerb front face (+0.41m) at road level (-0.125m)
         mBarrier.group.position.set(0, -0.125, 0.6025);
         group.add(mBarrier.group);

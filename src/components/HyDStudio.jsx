@@ -5,23 +5,37 @@ import section2Catalog from '../data/section2Catalog.json';
 import { HYD_MODELS } from '../models/catalogModels.js';
 import { HyDSceneManager } from '../viewer/sceneManager.js';
 
-function findLinkedModelId(drawingCode) {
+const LEGACY_CONCRETE_MAP = {
+  h2104_1c: 'single',
+  h2104_2a: 'double',
+  h2103: 'terminal',
+};
+
+function findLinkedModelTarget(drawingCode) {
   const c = drawingCode.toUpperCase();
-  if (/^H2132/.test(c)) return 'h2132h';
-  if (/^H213[014]/.test(c)) return 'h2130i';
-  if (/^H2135/.test(c)) return 'h2135c';
-  if (/^H229[789]/.test(c)) return 'h2297';
-  if (/^H2103/.test(c)) return 'h2103';
-  if (/^H2104\/1/.test(c) || /^H2101/.test(c)) return 'h2104_1c';
-  if (/^H2104\/2/.test(c) || /^H2102/.test(c) || /^H2109|^H2110|^H2111/.test(c)) return 'h2104_2a';
-  if (/^H211[2-9]|^H212[0-9]/.test(c)) return 'h2112c';
-  if (/^H2179/.test(c)) return 'h2179c';
-  if (/^H2247/.test(c)) return 'h2247';
-  if (/^H230[789]/.test(c)) return 'h2309a';
-  if (/^H231[1-4]|^H214[01]/.test(c)) return 'h2312';
-  if (/^H220[5-8]|^H2211/.test(c)) return 'h2208f';
-  if (/^H214[78]|^H219[89]|^H220[01]|^H2300/.test(c)) return 'h2147g';
+  if (/^H2132/.test(c)) return { modelId: 'h2132h' };
+  if (/^H213[014]/.test(c)) return { modelId: 'h2130i' };
+  if (/^H2135/.test(c)) return { modelId: 'h2135c' };
+  if (/^H229[789]/.test(c)) return { modelId: 'h2297' };
+  if (/^H2103/.test(c)) return { modelId: 'h2104', preset: { barrierVariant: 'terminal' } };
+  if (/^H2105\/2/.test(c)) return { modelId: 'h2104', preset: { barrierVariant: 'infill' } };
+  if (/^H2104\/1/.test(c) || /^H2101/.test(c)) return { modelId: 'h2104', preset: { barrierVariant: 'single' } };
+  if (/^H2104\/2/.test(c) || /^H2102/.test(c) || /^H2109|^H2110|^H2111/.test(c)) {
+    return { modelId: 'h2104', preset: { barrierVariant: 'double' } };
+  }
+  if (/^H212[89]/.test(c)) return { modelId: 'h2112c', preset: { postSpacing: '2000' } };
+  if (/^H211[2-9]|^H212[0-7]/.test(c)) return { modelId: 'h2112c' };
+  if (/^H2179/.test(c)) return { modelId: 'h2179c' };
+  if (/^H2247/.test(c)) return { modelId: 'h2247' };
+  if (/^H230[789]/.test(c)) return { modelId: 'h2309a' };
+  if (/^H231[1-4]|^H214[01]/.test(c)) return { modelId: 'h2312' };
+  if (/^H220[5-8]|^H2211/.test(c)) return { modelId: 'h2208f' };
+  if (/^H214[78]|^H219[89]|^H220[01]|^H2300/.test(c)) return { modelId: 'h2147g' };
   return null;
+}
+
+function findLinkedModelId(drawingCode) {
+  return findLinkedModelTarget(drawingCode)?.modelId || null;
 }
 
 const STORAGE_KEY = 'hyd-street-furniture-studio-v1';
@@ -156,7 +170,9 @@ export default function HyDStudio() {
       const urlModelId = search.get('model');
       const urlView = search.get('view');
 
-      const candidateModelId = urlModelId || saved.activeModelId;
+      const rawModelId = urlModelId || saved.activeModelId;
+      const legacyVariant = LEGACY_CONCRETE_MAP[rawModelId];
+      const candidateModelId = legacyVariant ? 'h2104' : rawModelId;
       if (candidateModelId && HYD_MODELS.some((m) => m.id === candidateModelId)) {
         setActiveModelId(candidateModelId);
       }
@@ -166,8 +182,12 @@ export default function HyDStudio() {
         setActiveView(candidateView);
       }
 
-      if (saved.paramsByModel) {
-        setParamsByModel(mergeSavedParams(saved.paramsByModel));
+      if (saved.paramsByModel || legacyVariant) {
+        const merged = mergeSavedParams(saved.paramsByModel);
+        if (legacyVariant && merged.h2104) {
+          merged.h2104.barrierVariant = legacyVariant;
+        }
+        setParamsByModel(merged);
       }
 
       if (typeof saved.footingsVisible === 'boolean') {
@@ -697,6 +717,7 @@ export default function HyDStudio() {
             </p>
             <div id="param-controls" className="param-controls">
               {activeModel.params.map((p) => {
+                if (p.showWhen && !p.showWhen(activeParams)) return null;
                 const val = activeParams[p.key] ?? p.default;
                 if (p.type === 'range') {
                   return (
@@ -860,7 +881,7 @@ export default function HyDStudio() {
             </thead>
             <tbody id="stocktake-tbody">
               {stocktakeRows.map((item) => {
-                const linkedId = findLinkedModelId(item.code);
+                const linkedTarget = findLinkedModelTarget(item.code);
                 return (
                   <tr key={item.code}>
                     <td>
@@ -869,13 +890,22 @@ export default function HyDStudio() {
                     <td>{item.category}</td>
                     <td>{item.title}</td>
                     <td>
-                      {linkedId ? (
+                      {linkedTarget ? (
                         <button
                           className="btn-open-3d"
                           type="button"
                           onClick={() => {
+                            if (linkedTarget.preset) {
+                              setParamsByModel((prev) => ({
+                                ...prev,
+                                [linkedTarget.modelId]: {
+                                  ...prev[linkedTarget.modelId],
+                                  ...linkedTarget.preset,
+                                },
+                              }));
+                            }
                             setActiveView('viewer');
-                            handleSelectModel(linkedId, true);
+                            handleSelectModel(linkedTarget.modelId, true);
                           }}
                         >
                           View 3D
