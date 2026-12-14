@@ -143,26 +143,11 @@ function unitLeftNormal(pA, pB) {
   return { u: ty / len, v: -tx / len };
 }
 
-function createWBeamCrossSectionData() {
-  const halfT = 1.75;
-  const { halfPoints, slopeSample } = buildWBeamCenterlineHalf();
-
-  const innerN = unitLeftNormal(slopeSample.p1End, slopeSample.p2Start);
-  const outerN = unitLeftNormal(slopeSample.p2End, slopeSample.p3Start);
-  slopeSample.innerMid.normalU = innerN.u;
-  slopeSample.innerMid.normalV = innerN.v;
-  slopeSample.outerMid.normalU = outerN.u;
-  slopeSample.outerMid.normalV = outerN.v;
-
-  // Mirror about v = 0 (-156 to +156)
-  const fullCenter = [];
-  for (let i = halfPoints.length - 1; i >= 1; i--) {
-    fullCenter.push({ u: halfPoints[i].u, v: -halfPoints[i].v });
-  }
-  for (let i = 0; i < halfPoints.length; i++) {
-    fullCenter.push(halfPoints[i]);
-  }
-
+/**
+ * Computes front/back offset rings and a closed THREE.Shape from any symmetric or
+ * open corrugated beam centerline polyline (uMm outward from back datum, vMm vertical).
+ */
+function buildOffsetBeamProfile(fullCenter, halfT) {
   const frontPts = [];
   const backPts = [];
   for (let i = 0; i < fullCenter.length; i++) {
@@ -173,11 +158,7 @@ function createWBeamCrossSectionData() {
     backPts.push({ u: fullCenter[i].u - n.u * halfT, v: fullCenter[i].v - n.v * halfT });
   }
 
-  const ringPtsMm = [
-    ...frontPts,
-    ...backPts.slice().reverse(),
-  ];
-
+  const ringPtsMm = [...frontPts, ...backPts.slice().reverse()];
   const shape = new THREE.Shape();
   shape.moveTo(mm(ringPtsMm[0].u), mm(ringPtsMm[0].v));
   for (let i = 1; i < ringPtsMm.length; i++) {
@@ -185,7 +166,259 @@ function createWBeamCrossSectionData() {
   }
   shape.closePath();
 
-  return { shape, ringPtsMm, slopeSample };
+  return { fullCenter, shape, ringPtsMm };
+}
+
+function mirrorHalfCenterline(halfPoints) {
+  const fullCenter = [];
+  for (let i = halfPoints.length - 1; i >= 1; i--) {
+    fullCenter.push({ u: halfPoints[i].u, v: -halfPoints[i].v });
+  }
+  for (let i = 0; i < halfPoints.length; i++) {
+    fullCenter.push(halfPoints[i]);
+  }
+  return fullCenter;
+}
+
+function sampleCircleArc(pts, center, a0, a1, steps, ccw) {
+  let start = a0;
+  let end = a1;
+  if (ccw) {
+    while (end < start) end += Math.PI * 2;
+  } else {
+    while (end > start) end -= Math.PI * 2;
+  }
+  for (let i = 1; i <= steps; i++) {
+    const a = start + ((end - start) * i) / steps;
+    pts.push({
+      u: center.u + center.r * Math.cos(a),
+      v: center.v + center.r * Math.sin(a),
+    });
+  }
+}
+
+function dedupeCenterline(pts) {
+  const cleaned = [];
+  for (const p of pts) {
+    const last = cleaned[cleaned.length - 1];
+    if (!last || Math.hypot(p.u - last.u, p.v - last.v) > 0.05) {
+      cleaned.push(p);
+    }
+  }
+  return cleaned;
+}
+
+function solveInternalBitangent(cA, cB, sign) {
+  const du = cB.u - cA.u;
+  const dv = cB.v - cA.v;
+  const d = Math.hypot(du, dv);
+  const ang = Math.atan2(dv, du);
+  const offset = Math.acos(Math.min(1, (cA.r + cB.r) / d));
+  const nAngle = ang + sign * offset;
+  return {
+    nAngle,
+    pA: { u: cA.u + cA.r * Math.cos(nAngle), v: cA.v + cA.r * Math.sin(nAngle) },
+    pB: { u: cB.u - cB.r * Math.cos(nAngle), v: cB.v - cB.r * Math.sin(nAngle) },
+  };
+}
+
+function createWBeamCrossSectionData(halfT = 1.75) {
+  const { halfPoints, slopeSample } = buildWBeamCenterlineHalf();
+
+  const innerN = unitLeftNormal(slopeSample.p1End, slopeSample.p2Start);
+  const outerN = unitLeftNormal(slopeSample.p2End, slopeSample.p3Start);
+  slopeSample.innerMid.normalU = innerN.u;
+  slopeSample.innerMid.normalV = innerN.v;
+  slopeSample.outerMid.normalU = outerN.u;
+  slopeSample.outerMid.normalV = outerN.v;
+
+  const fullCenter = mirrorHalfCenterline(halfPoints);
+  return { ...buildOffsetBeamProfile(fullCenter, halfT), slopeSample };
+}
+
+/**
+ * Computes exact G1-tangent centerline geometry for the 3-crest / 2-valley
+ * Thrie-Beam cross-section per HyD Standard Drawing H 2190A (502 x 81 x 2.7 mm).
+ *   - Overall height: 502 mm (+/- 251 mm about center crest CL)
+ *   - Overall depth:  81 mm (u = 0 back datum at both valleys to u = 81 at 3 crests)
+ *   - Valley flats:   28 mm wide (+/- 14 mm) centered at v = +/- 98.5 mm
+ *   - Outer crests:   v = +/- 195.5 mm (98.5 + 97 mm from CL)
+ *   - Radii / edge:   R24 crests & valleys, R10 outer return, 10 deg end lip
+ */
+function buildThrieBeamCenterlineHalf() {
+  const halfT = 1.35; // 2.7 mm base metal thickness
+  const r24Cl = 24 + halfT; // 25.35 mm
+  const r10Cl = 10 + halfT; // 11.35 mm
+
+  // C0: Center crest peak reaching u = 81 (centerline 79.65 at v = 0)
+  const c0 = { u: 81 - halfT - r24Cl, v: 0, r: r24Cl };
+  // C1a / C1b: Inner & outer R24 fillets bounding the 28 mm flat valley at v = 98.5 (84.5..112.5)
+  const c1a = { u: halfT + r24Cl, v: 84.5, r: r24Cl };
+  const c1b = { u: halfT + r24Cl, v: 112.5, r: r24Cl };
+  // C2: Outer crest peak at v = 195.5 (98.5 + 97) reaching u = 81
+  const c2 = { u: 81 - halfT - r24Cl, v: 195.5, r: r24Cl };
+  // C3: Outer R10 return bend near u = 0 datum, exiting into 10 deg flared lip to v = 251
+  const lipAng = (10 * Math.PI) / 180;
+  const nLipAngle = Math.PI - lipAng;
+  const c3 = { u: 13.75, v: 232.3, r: r10Cl };
+
+  const seg01 = solveInternalBitangent(c0, c1a, -1);
+  const seg12 = solveInternalBitangent(c1b, c2, +1);
+  const seg23 = solveInternalBitangent(c2, c3, -1);
+
+  const p3End = {
+    u: c3.u + c3.r * Math.cos(nLipAngle),
+    v: c3.v + c3.r * Math.sin(nLipAngle),
+  };
+  const lipLen = (251 - p3End.v) / Math.cos(lipAng);
+  const lipTip = {
+    u: p3End.u + lipLen * Math.sin(lipAng),
+    v: 251,
+  };
+
+  const pts = [{ u: 81 - halfT, v: 0 }];
+  sampleCircleArc(pts, c0, 0, seg01.nAngle, 10, true);
+  pts.push(seg01.pB);
+  sampleCircleArc(pts, c1a, seg01.nAngle + Math.PI, Math.PI, 8, false);
+  pts.push({ u: halfT, v: 112.5 });
+  sampleCircleArc(pts, c1b, Math.PI, seg12.nAngle, 8, false);
+  pts.push(seg12.pB);
+  sampleCircleArc(pts, c2, seg12.nAngle + Math.PI, seg23.nAngle, 14, true);
+  pts.push(seg23.pB);
+  sampleCircleArc(pts, c3, seg23.nAngle + Math.PI, nLipAngle, 8, false);
+  pts.push(lipTip);
+
+  const halfPoints = dedupeCenterline(pts);
+  const midOf = (seg, flipNormal) => {
+    const n = unitLeftNormal(seg.pA, seg.pB);
+    return {
+      u: (seg.pA.u + seg.pB.u) * 0.5,
+      v: (seg.pA.v + seg.pB.v) * 0.5,
+      normalU: flipNormal ? -n.u : n.u,
+      normalV: flipNormal ? -n.v : n.v,
+    };
+  };
+
+  // Three sloped webs per half (6 total for H 2190A View 'B' 12-bolt splice joints)
+  const webA = midOf(seg01, false);
+  const webB = midOf(seg12, false);
+  const webC = midOf(seg23, false);
+  // Ensure front-facing normal points outward (+u) on every sloped web
+  for (const w of [webA, webB, webC]) {
+    if (w.normalU < 0) {
+      w.normalU = -w.normalU;
+      w.normalV = -w.normalV;
+    }
+  }
+
+  return {
+    halfPoints,
+    spliceWebsHalf: [webA, webB, webC],
+  };
+}
+
+function createThrieBeamCrossSectionData() {
+  const halfT = 1.35;
+  const { halfPoints, spliceWebsHalf } = buildThrieBeamCenterlineHalf();
+  const fullCenter = mirrorHalfCenterline(halfPoints);
+  return { ...buildOffsetBeamProfile(fullCenter, halfT), spliceWebsHalf };
+}
+
+/**
+ * Resamples an open 2D polyline to N evenly spaced stations by arc length
+ * so dissimilar profiles (W-beam vs Thrie-beam) loft smoothly in H 2196.
+ */
+function resamplePolylineMm(pts, count) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i].u - pts[i - 1].u, pts[i].v - pts[i - 1].v));
+  }
+  const total = cum[cum.length - 1] || 1;
+  const out = [];
+  let seg = 0;
+  for (let k = 0; k < count; k++) {
+    const s = (total * k) / (count - 1);
+    while (seg < cum.length - 2 && cum[seg + 1] < s) seg++;
+    const span = cum[seg + 1] - cum[seg] || 1;
+    const t = (s - cum[seg]) / span;
+    out.push({
+      u: pts[seg].u + (pts[seg + 1].u - pts[seg].u) * t,
+      v: pts[seg].v + (pts[seg + 1].v - pts[seg].v) * t,
+    });
+  }
+  return out;
+}
+
+/**
+ * Builds the 2300 mm AS/NZS H 2196 W-beam (312×85) to Thrie-beam (502×81)
+ * 2.7 mm transition rail along local +X (0 at W-beam tip -> 2300 at Thrie tip).
+ * zSign (+1 or -1) sets which side the corrugation crests point toward.
+ */
+function createH2196TransitionBeamGeo(wCenter, thrieCenter, zSign = 1, halfT = 1.35) {
+  const sampleN = 97;
+  const wRes = resamplePolylineMm(wCenter, sampleN);
+  const tRes = resamplePolylineMm(thrieCenter, sampleN);
+
+  // Longitudinal stations (mm): 0..321 straight W-beam, 321..1979 1658 mm taper, 1979..2300 straight Thrie-beam
+  const xStations = [0, 321];
+  const taperSteps = 14;
+  for (let i = 1; i < taperSteps; i++) {
+    xStations.push(321 + (1658 * i) / taperSteps);
+  }
+  xStations.push(1979, 2300);
+
+  const flip = zSign < 0;
+  const rings = xStations.map((xMm) => {
+    const blend = xMm <= 321 ? 0 : xMm >= 1979 ? 1 : (xMm - 321) / 1658;
+    const centerAtX = [];
+    for (let i = 0; i < sampleN; i++) {
+      centerAtX.push({
+        u: wRes[i].u * (1 - blend) + tRes[i].u * blend,
+        v: wRes[i].v * (1 - blend) + tRes[i].v * blend,
+      });
+    }
+    const { ringPtsMm } = buildOffsetBeamProfile(centerAtX, halfT);
+    return ringPtsMm.map((pt) => new THREE.Vector3(mm(xMm), mm(pt.v), mm(pt.u * zSign)));
+  });
+
+  const nRing = rings[0].length;
+  const posArr = [];
+  const pushTri = (a, b, c) => {
+    posArr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  };
+
+  for (let s = 0; s < rings.length - 1; s++) {
+    const rA = rings[s];
+    const rB = rings[s + 1];
+    for (let k = 0; k < nRing; k++) {
+      const kn = (k + 1) % nRing;
+      if (flip) {
+        pushTri(rA[k], rA[kn], rB[kn]);
+        pushTri(rA[k], rB[kn], rB[k]);
+      } else {
+        pushTri(rA[k], rB[kn], rA[kn]);
+        pushTri(rA[k], rB[k], rB[kn]);
+      }
+    }
+  }
+
+  // Cap both ends using 2D triangulation on first/last rings
+  const capEnd = (ring3D, pts2D, reverseWinding) => {
+    const vec2 = pts2D.map((p) => new THREE.Vector2(mm(p.u), mm(p.v)));
+    const tris = THREE.ShapeUtils.triangulateShape(vec2, []);
+    const rev = flip ? !reverseWinding : reverseWinding;
+    for (const [i0, i1, i2] of tris) {
+      if (rev) pushTri(ring3D[i0], ring3D[i2], ring3D[i1]);
+      else pushTri(ring3D[i0], ring3D[i1], ring3D[i2]);
+    }
+  };
+  capEnd(rings[0], buildOffsetBeamProfile(wRes, halfT).ringPtsMm, false);
+  capEnd(rings[rings.length - 1], buildOffsetBeamProfile(tRes, halfT).ringPtsMm, true);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**
@@ -334,6 +567,163 @@ function createAngleGeo(wingAMm, wingBMm, thickMm, extrudeLengthMm) {
     depth: mm(extrudeLengthMm),
     bevelEnabled: false,
     curveSegments: 4,
+  });
+}
+
+/**
+ * Rounded lipped C-channel extruded along vertical Y (from y = 0 to y = +lenMm).
+ * Local cross-section: X = widthMm (-w/2..+w/2), Z = depthMm (-d/2..+d/2), open 19 mm gap on +Z or -Z.
+ */
+function createThrieCChannelGeo(depthZMm, widthXMm, lipMm, wallMm, lenMm) {
+  const hw = widthXMm / 2;
+  const hd = depthZMm / 2;
+  const t = wallMm;
+  const rOut = 8;
+  const gapHalf = Math.max(8, hw - lipMm);
+
+  const s = new THREE.Shape();
+  // Start at inner edge of right return lip (+Z open side)
+  s.moveTo(mm(gapHalf), mm(hd));
+  s.lineTo(mm(hw - rOut), mm(hd));
+  s.quadraticCurveTo(mm(hw), mm(hd), mm(hw), mm(hd - rOut));
+  s.lineTo(mm(hw), mm(-hd + rOut));
+  s.quadraticCurveTo(mm(hw), mm(-hd), mm(hw - rOut), mm(-hd));
+  s.lineTo(mm(-hw + rOut), mm(-hd));
+  s.quadraticCurveTo(mm(-hw), mm(-hd), mm(-hw), mm(-hd + rOut));
+  s.lineTo(mm(-hw), mm(hd - rOut));
+  s.quadraticCurveTo(mm(-hw), mm(hd), mm(-hw + rOut), mm(hd));
+  s.lineTo(mm(-gapHalf), mm(hd));
+  s.lineTo(mm(-gapHalf), mm(hd - t));
+  s.lineTo(mm(-hw + t), mm(hd - t));
+  s.lineTo(mm(-hw + t), mm(-hd + t));
+  s.lineTo(mm(hw - t), mm(-hd + t));
+  s.lineTo(mm(hw - t), mm(hd - t));
+  s.lineTo(mm(gapHalf), mm(hd - t));
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: mm(lenMm),
+    bevelEnabled: false,
+    curveSegments: 6,
+  });
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
+/**
+ * Wide-flange I-section extruded along Y (0..lenMm), centered at X=0, Z=0 (web runs along Z).
+ * Optional H 2193B bottom-rear triangular notch (cutDepthZ from rear -Z, cutHeightY from bottom y=0).
+ */
+function createThrieISectionGeo(depthZMm, flangeWidthXMm, webTMm, flangeTMm, lenMm, notch = null) {
+  if (!notch) {
+    const hw = flangeWidthXMm / 2;
+    const hd = depthZMm / 2;
+    const hwt = webTMm / 2;
+    const fEnd = hd - flangeTMm;
+
+    const s = new THREE.Shape();
+    s.moveTo(mm(-hw), mm(hd));
+    s.lineTo(mm(hw), mm(hd));
+    s.lineTo(mm(hw), mm(fEnd));
+    s.lineTo(mm(hwt), mm(fEnd));
+    s.lineTo(mm(hwt), mm(-fEnd));
+    s.lineTo(mm(hw), mm(-fEnd));
+    s.lineTo(mm(hw), mm(-hd));
+    s.lineTo(mm(-hw), mm(-hd));
+    s.lineTo(mm(-hw), mm(-fEnd));
+    s.lineTo(mm(-hwt), mm(-fEnd));
+    s.lineTo(mm(-hwt), mm(fEnd));
+    s.lineTo(mm(-hw), mm(fEnd));
+    s.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: mm(lenMm),
+      bevelEnabled: false,
+      curveSegments: 2,
+    });
+    geo.rotateX(-Math.PI / 2);
+    return geo;
+  }
+
+  // Build H 2193B Modified I-Blockout with authentic 40 deg rear-bottom triangular web/flange cutout:
+  // z runs 0 (post face) -> +depthZMm (traffic face); notch trims post-side bottom corner (z=0..cutZ, y=0..cutY)
+  const { cutZMm, cutYMm } = notch;
+
+  // Web in Z-Y plane extruded along X (-webT/2..+webT/2)
+  const webShape = new THREE.Shape();
+  webShape.moveTo(mm(cutZMm), 0);
+  webShape.lineTo(mm(depthZMm), 0);
+  webShape.lineTo(mm(depthZMm), mm(lenMm));
+  webShape.lineTo(0, mm(lenMm));
+  webShape.lineTo(0, mm(cutYMm));
+  webShape.closePath();
+  const webGeo = new THREE.ExtrudeGeometry(webShape, { depth: mm(webTMm), bevelEnabled: false });
+  webGeo.rotateY(-Math.PI / 2);
+  webGeo.translate(mm(webTMm / 2), 0, 0);
+  return {
+    parts: [
+      { geo: webGeo, x: 0, y: 0, z: 0 },
+      // Traffic flange (full height along z = depthZMm - flangeTMm/2)
+      { box: [flangeWidthXMm, lenMm, flangeTMm], x: 0, y: lenMm / 2, z: depthZMm - flangeTMm / 2 },
+      // Post flange (truncated above cutYMm along z = flangeTMm/2)
+      { box: [flangeWidthXMm, lenMm - cutYMm, flangeTMm], x: 0, y: cutYMm + (lenMm - cutYMm) / 2, z: flangeTMm / 2 },
+    ],
+  };
+}
+
+/**
+ * H 2193B Modified C-Blockout (350 × 110 × 6 mm × 430 mm tall) with 40 deg rear-bottom cutout:
+ * z runs 0 (post face) -> +350 (traffic face), lips on ±X sides, solid back web truncated on post-side bottom corner.
+ */
+function createModifiedCBlockoutParts(depthZMm, widthXMm, wallMm, heightMm, cutZMm, cutYMm) {
+  const hw = widthXMm / 2;
+  const lipIn = Math.min(55, widthXMm / 2 - 9.5);
+  // Two vertical C-legs (side webs) with 40 deg triangular corner cutout on post bottom (z=0..cutZ, y=0..cutY)
+  const sideShape = new THREE.Shape();
+  sideShape.moveTo(mm(cutZMm), 0);
+  sideShape.lineTo(mm(depthZMm), 0);
+  sideShape.lineTo(mm(depthZMm), mm(heightMm));
+  sideShape.lineTo(0, mm(heightMm));
+  sideShape.lineTo(0, mm(cutYMm));
+  sideShape.closePath();
+  const sideGeo = new THREE.ExtrudeGeometry(sideShape, { depth: mm(wallMm), bevelEnabled: false });
+  sideGeo.rotateY(-Math.PI / 2);
+
+  return [
+    // Right & left side webs
+    { geo: sideGeo.clone().translate(mm(hw), 0, 0) },
+    { geo: sideGeo.clone().translate(mm(-hw + wallMm), 0, 0) },
+    // Traffic face flange + return lip (full 430 mm height)
+    { box: [widthXMm, heightMm, wallMm], x: 0, y: heightMm / 2, z: depthZMm - wallMm / 2 },
+    // Post-facing truncated split flanges above cutout (y = cutYMm .. heightMm)
+    { box: [lipIn, heightMm - cutYMm, wallMm], x: -hw + lipIn / 2, y: cutYMm + (heightMm - cutYMm) / 2, z: wallMm / 2 },
+    { box: [lipIn, heightMm - cutYMm, wallMm], x: hw - lipIn / 2, y: cutYMm + (heightMm - cutYMm) / 2, z: wallMm / 2 },
+  ];
+}
+
+/**
+ * H 2195B Notes 4-8 unified uniform-width steel cap (20 mm skirt, >=5 mm external edge radius)
+ * spanning continuously across the top of the post and blockout(s) to ease fabrication & welding.
+ */
+function addThrieSteelCap(parent, mat, { xMm, yTopMm, zMm, widthXMm, depthZMm, capH = 20, name, label }) {
+  const outer = createRoundedRectShapeMm(widthXMm, depthZMm, 8);
+  const capGeo = new THREE.ExtrudeGeometry(outer, {
+    depth: mm(capH),
+    bevelEnabled: true,
+    bevelThickness: mm(2.5),
+    bevelSize: mm(2.5),
+    bevelSegments: 2,
+    curveSegments: 6,
+  });
+  capGeo.rotateX(-Math.PI / 2);
+  addMesh(parent, capGeo, mat, {
+    x: mm(xMm),
+    y: mm(yTopMm - capH + 2),
+    z: mm(zMm),
+    name,
+    label,
+    dimsMm: `${Math.round(widthXMm)} × ${Math.round(depthZMm)} × ${capH} mm Uniform-Width H 2195B Steel Cap (10 spot welds)`,
+    materialName: 'BS 4360 Grade 43A Weldable Steel · Hot-Dip Galvanized (H 2195B)',
   });
 }
 
@@ -1347,6 +1737,612 @@ export const BEAM_BARRIER_MODELS = [
           height: beamCenterY + 156,
         },
         summary: `${railUnits} rail(s) (${postCount + 1} main posts @ ${postSpacing} mm c/c${postSpacing === 2000 ? ' H 2129C' : ''})${endDesc} · ${mountingDesc} · ${postSpec.label}`,
+      };
+    },
+  },
+  {
+    id: 'h2190a',
+    drawingNo: 'H 2190A–97, H 2238',
+    title: 'Thrie-Beam Barrier (Standard, Modified & Bus Containment)',
+    category: 'Beam Barriers',
+    pdfUrl:
+      'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2190a.pdf',
+    description:
+      'Complete Thrie-beam safety barrier system per HyD Drawings H 2190A–H 2197 & H 2238: 502×81×2.7 mm 3-crest rail with 300×502×2.7 mm intermediate stiffener plates, H 2193B Modified (350 mm notched) & H 2194A Standard (150 mm) blockouts, H 2195B C-post/I-post @ 2.0 m c/c with optional steel caps, H 2197 12-bolt splice joints, H 2196 W-beam transition, and H 2238 bus containment additional rear rail.',
+    specs: {
+      steel: '502×81×2.7 mm HA300 Thrie-beam (H 2190A, 4300 mm unit) · C-post 150×110×4.3 or I-post W150×13.5 (L=2100 mm, H 2195B) · Modified 350 mm / Standard 150 mm blockout',
+      concrete: 'Grade 20/20 concrete footing 310×310×1250 mm with 1:10 exposed top fall (H 2191A / H 2192A)',
+      finish: 'Hot-dip galvanized (BS EN ISO 1461) · H 2197 Grade 8.8 M16×32 splice bolts & Grade 4.6 M16×50/30 blockout/post bolts · Optional BS 4360 Gr 43A steel caps',
+      notes: 'H 2192A Note 2 restricts Standard Blockouts to roadside Single or H 2238 rear rail; Double-Sided median barriers use H 2193B Modified Blockouts. H 2238 adds a rear Thrie-beam on Standard blockout for bus containment.',
+    },
+    params: [
+      {
+        key: 'barrierSide',
+        label: 'Barrier Configuration (H 2191A / 92A / H 2238)',
+        type: 'select',
+        options: [
+          { value: 'double', label: 'Double-Sided Median (H 2191A)' },
+          { value: 'single', label: 'Single-Sided Roadside (H 2191A / H 2192A)' },
+          { value: 'bus_containment', label: 'Bus Containment + Rear Rail (H 2238)' },
+        ],
+        default: 'double',
+      },
+      {
+        key: 'blockoutType',
+        label: 'Blockout Type (H 2193B / H 2194A)',
+        type: 'select',
+        options: [
+          { value: 'modified', label: 'Modified Blockout 350 mm (H 2193B · Notched)' },
+          {
+            value: 'standard',
+            label: 'Standard Blockout 150 mm (H 2194A · Roadside)',
+            showWhen: (ap) => (ap.barrierSide || 'double') !== 'double',
+          },
+        ],
+        default: 'modified',
+      },
+      {
+        key: 'postType',
+        label: 'Post Section (H 2195B)',
+        type: 'select',
+        options: [
+          { value: 'c_post', label: 'C-Post 150×110×4.3 mm (H 2195B Sec A-A)' },
+          { value: 'i_post', label: 'I-Post W150×13.5 / M160M (H 2195B Sec B-B)' },
+        ],
+        default: 'c_post',
+      },
+      {
+        key: 'spans',
+        label: 'Number of 4m Rail Units',
+        type: 'range',
+        min: 1,
+        max: 3,
+        step: 1,
+        default: 2,
+        unit: 'units',
+      },
+      {
+        key: 'transitionMode',
+        label: 'W-Beam Transition (H 2196)',
+        type: 'select',
+        options: [
+          { value: 'none', label: 'Continuous Thrie-Beam Run' },
+          { value: 'wbeam', label: 'With H 2196 Transition to W-Beam (2.3m + 4m Bay)' },
+        ],
+        default: 'none',
+      },
+      {
+        key: 'steelCap',
+        label: 'Post & Blockout Steel Cap (H 2195B Note 4–8)',
+        type: 'select',
+        options: [
+          { value: 'capped', label: 'With Welded Steel Caps (Footway / H 2195B)' },
+          { value: 'uncapped', label: 'Open Top (Standard Carriageway)' },
+        ],
+        default: 'capped',
+      },
+    ],
+    build(p, mats) {
+      const rootGroup = new THREE.Group();
+      const group = new THREE.Group();
+      rootGroup.add(group);
+
+      const railUnits = Number(p.spans) || 2;
+      const railSpanMm = 4000;
+      const postSpacing = 2000; // H 2191A / H 2192A / H 2238 standard 2000 mm c/c
+      const postCount = (railUnits * railSpanMm) / postSpacing;
+      const halfTotalSpan = (railUnits * railSpanMm) / 2;
+
+      const beamTopY = 875; // H 2191A / H 2192A / H 2196 / H 2238
+      const beamCenterY = beamTopY - 251; // 624 mm CL
+
+      const barrierSide = p.barrierSide || 'double';
+      const isDoubleMedian = barrierSide === 'double';
+      const isBusContainment = barrierSide === 'bus_containment';
+      // H 2192A Note 2: Double-sided median barriers must use Modified Blockout (H 2191A)
+      const standardMedianOverride = isDoubleMedian && p.blockoutType === 'standard';
+      const effFrontBlockout = standardMedianOverride ? 'modified' : (p.blockoutType || 'modified');
+      const postType = p.postType || 'c_post';
+      const transitionMode = p.transitionMode || 'none';
+      const withCaps = (p.steelCap || 'capped') === 'capped';
+
+      const postSpec =
+        postType === 'c_post'
+          ? { type: 'c_post', d: 150, b: 110, t: 4.3, lip: 45.5, len: 2100, label: 'C-Post 150×110×4.3 (H 2195B)' }
+          : { type: 'i_post', d: 150, b: 100, webT: 5.8, flangeT: 7.2, len: 2100, label: 'I-Post W150×13.5 (H 2195B)' };
+
+      const postTopY = beamTopY; // 875 mm above ground
+      const postBotY = postTopY - postSpec.len; // -1225 mm
+
+      const thrieData = createThrieBeamCrossSectionData();
+      const { shape: thrieShape, fullCenter: thrieCenter, spliceWebsHalf } = thrieData;
+      const unitBeamLen = 4300;
+      const unitBeamGeo = new THREE.ExtrudeGeometry(thrieShape, {
+        depth: mm(unitBeamLen),
+        bevelEnabled: false,
+        curveSegments: 1,
+      });
+      unitBeamGeo.rotateY(-Math.PI / 2);
+      unitBeamGeo.translate(mm(unitBeamLen), 0, 0);
+
+      // H 2190A Note 7: 300 × 502 × 2.7 mm Corrugated Stiffener Plate behind beam at intermediate posts
+      const stiffenerLen = 300;
+      const stiffenerGeo = new THREE.ExtrudeGeometry(thrieShape, {
+        depth: mm(stiffenerLen),
+        bevelEnabled: false,
+        curveSegments: 1,
+      });
+      stiffenerGeo.rotateY(-Math.PI / 2);
+      stiffenerGeo.translate(mm(stiffenerLen / 2), 0, 0);
+
+      const postGeo =
+        postType === 'c_post'
+          ? createThrieCChannelGeo(postSpec.d, postSpec.b, postSpec.lip, postSpec.t, postSpec.len)
+          : createThrieISectionGeo(postSpec.d, postSpec.b, postSpec.webT, postSpec.flangeT, postSpec.len);
+
+      const buildBlockoutSpec = (kind) => {
+        const isMod = kind === 'modified';
+        if (postType === 'c_post') {
+          return isMod
+            ? {
+                kind: 'modified',
+                depth: 350,
+                width: 110,
+                height: 430,
+                t: 6,
+                cutZ: 150,
+                cutY: 168,
+                label: 'H 2193B Modified C-Blockout (350×110×6 × 430)',
+              }
+            : {
+                kind: 'standard',
+                depth: 150,
+                width: 110,
+                height: isBusContainment ? 430 : 550,
+                t: 4.3,
+                lip: 45.5,
+                label: `H 2194A Standard C-Blockout (150×110×4.3 × ${isBusContainment ? 430 : 550})`,
+              };
+        }
+        return isMod
+          ? {
+              kind: 'modified',
+              depth: 350,
+              width: 127,
+              height: 554,
+              webT: 6.4,
+              flangeT: 9.0,
+              cutZ: 150,
+              cutY: 168,
+              label: 'H 2193B Modified I-Blockout (M360×25.6 · 350×127×554)',
+            }
+          : {
+              kind: 'standard',
+              depth: 150,
+              width: 100,
+              height: isBusContainment ? 430 : 554,
+              webT: 5.8,
+              flangeT: 7.2,
+              label: `H 2194A Standard I-Blockout (W150×13.5 · 150×100×${isBusContainment ? 430 : 554})`,
+            };
+      };
+
+      const frontBlkSpec = buildBlockoutSpec(effFrontBlockout);
+      const rearBlkSpec = isDoubleMedian
+        ? buildBlockoutSpec('modified')
+        : isBusContainment
+          ? buildBlockoutSpec('standard')
+          : null;
+
+      // Prebuild blockout geometries/part specs (local origin: x=0, y=0 at bottom, z=0 at post face -> z=+depth at rail face)
+      const makeBlockoutMeshes = (parent, spec, xMm, zSign, tag) => {
+        const yBot = postTopY - spec.height;
+        const wrap = new THREE.Group();
+        wrap.position.set(mm(xMm), mm(yBot), mm(zSign * (postSpec.d / 2)));
+        if (zSign < 0) wrap.rotation.y = Math.PI;
+
+        const matName =
+          postType === 'c_post'
+            ? 'HA300 Steel · Hot-Dip Galvanized (H 2193B/94A)'
+            : 'Grade 250 I-Section · Hot-Dip Galvanized (H 2193B/94A)';
+
+        if (spec.kind === 'modified') {
+          const partSpecs =
+            postType === 'c_post'
+              ? createModifiedCBlockoutParts(spec.depth, spec.width, spec.t, spec.height, spec.cutZ, spec.cutY)
+              : createThrieISectionGeo(spec.depth, spec.width, spec.webT, spec.flangeT, spec.height, {
+                  cutZMm: spec.cutZ,
+                  cutYMm: spec.cutY,
+                }).parts;
+
+          partSpecs.forEach((ps, idx) => {
+            if (ps.geo) {
+              addMesh(wrap, ps.geo, mats.galvanizedSteel, {
+                x: mm(ps.x || 0),
+                y: mm(ps.y || 0),
+                z: mm(ps.z || 0),
+                name: `thrie-blockout-${tag}-p${idx}`,
+                label: spec.label,
+                dimsMm: `${spec.depth} × ${spec.width} × ${spec.height} mm (40° bottom notch)`,
+                materialName: matName,
+              });
+            } else if (ps.box) {
+              createBoxMm(wrap, ps.box[0], ps.box[1], ps.box[2], mats.galvanizedSteel, {
+                x: mm(ps.x),
+                y: mm(ps.y),
+                z: mm(ps.z),
+                name: `thrie-blockout-${tag}-b${idx}`,
+                label: spec.label,
+                dimsMm: `${spec.depth} × ${spec.width} × ${spec.height} mm (40° bottom notch)`,
+                materialName: matName,
+              });
+            }
+          });
+        } else {
+          const stdGeo =
+            postType === 'c_post'
+              ? createThrieCChannelGeo(spec.depth, spec.width, spec.lip, spec.t, spec.height)
+              : createThrieISectionGeo(spec.depth, spec.width, spec.webT, spec.flangeT, spec.height);
+          addMesh(wrap, stdGeo, mats.galvanizedSteel, {
+            x: 0,
+            y: 0,
+            z: mm(spec.depth / 2),
+            name: `thrie-blockout-${tag}`,
+            label: spec.label,
+            dimsMm: `${spec.depth} × ${spec.width} × ${spec.height} mm`,
+            materialName: matName,
+          });
+        }
+        parent.add(wrap);
+
+        // H 2197: Blockout / Post M16×30 hex bolts at 149 & 405 mm from top
+        const gaugeOffsets = postType === 'i_post' ? [-30, +30] : [0];
+        const boltDrops = postType === 'i_post' ? [149, 405] : [145, 405];
+        for (const gx of gaugeOffsets) {
+          for (let bi = 0; bi < boltDrops.length; bi++) {
+            const by = postTopY - boltDrops[bi];
+            if (by < postTopY - spec.height + (spec.cutY || 0) + 18) continue;
+            const postFaceZ = zSign * (postSpec.d / 2);
+            const blkWallT = postType === 'c_post' ? spec.t || 6 : spec.flangeT;
+            const postWallT = postType === 'c_post' ? postSpec.t : postSpec.flangeT;
+            addM16HexBolt(parent, mats, {
+              headPosMm: {
+                x: xMm + gx,
+                y: by,
+                z: postFaceZ + zSign * blkWallT,
+              },
+              boltDir: new THREE.Vector3(0, 0, -zSign),
+              shankLenMm: 30,
+              gripLenMm: Math.round(blkWallT + postWallT),
+              label: `H 2197 M16×30 Blockout-Post Hex Bolt`,
+            });
+          }
+        }
+      };
+
+      const railSides = [
+        {
+          zSign: +1,
+          blkSpec: frontBlkSpec,
+          railZBase: postSpec.d / 2 + frontBlkSpec.depth,
+          tag: 'front',
+        },
+      ];
+      if (rearBlkSpec) {
+        railSides.push({
+          zSign: -1,
+          blkSpec: rearBlkSpec,
+          railZBase: -(postSpec.d / 2 + rearBlkSpec.depth),
+          tag: 'rear',
+        });
+      }
+
+      const addThrieSpliceBoltsAt = (xPostMm, railZFaceMm, zSign, labelPrefix) => {
+        for (const colDx of [-108, +108]) {
+          for (const halfSign of [+1, -1]) {
+            for (let wi = 0; wi < spliceWebsHalf.length; wi++) {
+              const w = spliceWebsHalf[wi];
+              const wy = beamCenterY + halfSign * w.v;
+              const wu = w.u + 2.8;
+              const nVec = new THREE.Vector3(
+                0,
+                halfSign * w.normalV,
+                zSign * w.normalU
+              ).normalize();
+              addM16RoundHeadBolt(group, mats, {
+                headPosMm: {
+                  x: xPostMm + colDx,
+                  y: wy + nVec.y * 2.0,
+                  z: railZFaceMm + zSign * wu + nVec.z * 2.0,
+                },
+                boltDir: nVec.clone().negate(),
+                shankLenMm: 32,
+                nutOffsetMm: 9,
+                label: `${labelPrefix} M16×32 Splice Bolt (H 2197)`,
+              });
+            }
+          }
+        }
+      };
+
+      // Build longitudinal Thrie-beam units and splice/post bolts along each active side
+      for (const side of railSides) {
+        const { zSign, railZBase, blkSpec, tag } = side;
+        for (let sIdx = 0; sIdx < railUnits; sIdx++) {
+          const xStart = sIdx * railSpanMm - halfTotalSpan - 150;
+          const lapOffsetZ = (sIdx % 2 === 1 ? 2.8 : 0) * zSign;
+          const beamGroup = new THREE.Group();
+          beamGroup.position.set(
+            mm(zSign > 0 ? xStart : xStart + unitBeamLen),
+            mm(beamCenterY),
+            mm(railZBase + lapOffsetZ)
+          );
+          if (zSign < 0) beamGroup.rotation.y = Math.PI;
+
+          addMesh(beamGroup, unitBeamGeo, mats.galvanizedSteel, {
+            name: `thrie-beam-unit-${sIdx + 1}-${tag}`,
+            label: `H 2190A Thrie-Beam Unit #${sIdx + 1}${isBusContainment && zSign < 0 ? ' (H 2238 Rear Additional Rail)' : ''}`,
+            dimsMm: '4300 × 502 × 81 × 2.7 mm (3 crests / 2 valleys)',
+            materialName: 'Grade HA300 Steel · Hot-Dip Galvanized (H 2190A)',
+          });
+          group.add(beamGroup);
+        }
+
+        // H 2190A View 'B' 12-bolt M16×32 splice joints at 4000 mm splice posts
+        for (let spIdx = 0; spIdx <= railUnits; spIdx++) {
+          if (transitionMode === 'wbeam' && spIdx === 0) continue; // handled by transition overlap
+          const xSplice = spIdx * railSpanMm - halfTotalSpan;
+          addThrieSpliceBoltsAt(xSplice, railZBase, zSign, `thrie-splice-${spIdx}-${tag}`);
+        }
+      }
+
+      // Build all 2100 mm posts, concrete footings (310×310×1250), stiffener plates, and blockouts @ 2000 mm c/c
+      const addPostFootingUnit = (xMm, pTag, addBlockouts = true) => {
+        // Post
+        addMesh(group, postGeo, mats.galvanizedSteel, {
+          x: mm(xMm),
+          y: mm(postBotY),
+          z: 0,
+          name: `thrie-post-${pTag}`,
+          label: `${postSpec.label} (L=2100 mm)`,
+          dimsMm: `${postSpec.d} × ${postSpec.b} × ${postSpec.len} mm (${postTopY} mm above ground)`,
+          materialName:
+            postType === 'c_post'
+              ? 'AS/NZS 1594 HA300 Steel · Hot-Dip Galvanized (H 2195B)'
+              : 'ASTM A709 Grade 250 Steel · Hot-Dip Galvanized (H 2195B)',
+        });
+
+        if (withCaps) {
+          const capWidthX = Math.max(postSpec.b, frontBlkSpec.width, rearBlkSpec ? rearBlkSpec.width : 0) + 16;
+          const zFrontFace = postSpec.d / 2 + (addBlockouts ? frontBlkSpec.depth : 0);
+          const zRearFace = rearBlkSpec && addBlockouts ? -(postSpec.d / 2 + rearBlkSpec.depth) : -postSpec.d / 2;
+          const zCapMax = zFrontFace - 1;
+          const zCapMin = rearBlkSpec && addBlockouts ? zRearFace + 1 : zRearFace - 8;
+          addThrieSteelCap(group, mats.galvanizedSteel, {
+            xMm,
+            yTopMm: postTopY,
+            zMm: (zCapMin + zCapMax) * 0.5,
+            widthXMm: capWidthX,
+            depthZMm: zCapMax - zCapMin,
+            name: `steel-cap-${pTag}`,
+            label: 'Uniform-Width Post & Blockout Steel Cap (H 2195B Notes 4–8)',
+          });
+        }
+
+        // 310 × 310 × 1250 mm Grade 20/20 concrete footing + 1:10 exposed collar
+        createConcreteFootingMm(group, 310, 310, 1250, null, mats, {
+          x: mm(xMm),
+          z: 0,
+          concreteGrade: 'Grade 20/20 Concrete Footing (H 2191A / H 2192A)',
+        });
+        createCylMm(group, 90, 210, 12, mats.concreteFooting, {
+          x: mm(xMm),
+          y: mm(6),
+          z: 0,
+          ry: Math.PI / 4,
+          isFooting: true,
+          name: `thrie-footing-fall-${pTag}`,
+          label: '1:10 Footing Top Fall Collar',
+          dimsMm: '310 × 310 × 12 mm sloped mortar fall',
+          materialName: 'Grade 20/20 Mass Concrete',
+        }, 4);
+
+        if (addBlockouts) {
+          for (const side of railSides) {
+            makeBlockoutMeshes(group, side.blkSpec, xMm, side.zSign, `${pTag}-${side.tag}`);
+          }
+        }
+      };
+
+      for (let i = 0; i <= postCount; i++) {
+        const xMm = i * postSpacing - halfTotalSpan;
+        const isSplicePost = i % 2 === 0;
+        addPostFootingUnit(xMm, `main-${i}`, true);
+
+        for (const side of railSides) {
+          const { zSign, railZBase, blkSpec, tag } = side;
+          // Intermediate posts (odd index = 2000 mm mid-span): H 2190A Note 7 Corrugated Stiffener Plate behind beam
+          if (!isSplicePost) {
+            const stWrap = new THREE.Group();
+            stWrap.position.set(mm(xMm), mm(beamCenterY), mm(railZBase - 2.8 * zSign));
+            if (zSign < 0) stWrap.rotation.y = Math.PI;
+            addMesh(stWrap, stiffenerGeo, mats.galvanizedSteel, {
+              name: `stiffener-plate-${i}-${tag}`,
+              label: 'H 2190A Corrugated Stiffener Plate',
+              dimsMm: '300 × 502 × 2.7 mm (behind beam at mid-span post)',
+              materialName: 'Grade HA300 Steel · Hot-Dip Galvanized (H 2190A Note 7)',
+            });
+            group.add(stWrap);
+          }
+
+          // H 2197: Beam / (Stiffener) / Blockout M16×50 mushroom bolts in both valleys (v = ±98.5 mm)
+          const blkWallT = postType === 'c_post' ? blkSpec.t || 6 : blkSpec.flangeT;
+          for (const vSign of [+1, -1]) {
+            const valleyY = beamCenterY + vSign * 98.5;
+            addM16RoundHeadBolt(group, mats, {
+              headPosMm: {
+                x: xMm,
+                y: valleyY,
+                z: railZBase + zSign * (isSplicePost ? 3.5 : 1.5),
+              },
+              boltDir: new THREE.Vector3(0, 0, -zSign),
+              shankLenMm: 50,
+              nutOffsetMm: Math.round(blkWallT + (isSplicePost ? 5.5 : 8)),
+              label: `H 2197 M16×50 ${isSplicePost ? 'Beam-Blockout' : 'Beam-Stiffener-Blockout'} Bolt`,
+            });
+          }
+        }
+      }
+
+      // Track world bounds for centering & summary dimensions
+      let minWorldX = -halfTotalSpan - 150;
+      let maxWorldX = halfTotalSpan + 150;
+
+      // Optional H 2196 W-Beam Transition (2300 mm AS/NZS transition rail + 1500 mm RHS post + 4m W-beam bay)
+      if (transitionMode === 'wbeam') {
+        const wData = createWBeamCrossSectionData(1.35);
+        const wBeamStdData = createWBeamCrossSectionData(1.75);
+        const wUnitLen = 4300;
+        const wUnitGeo = new THREE.ExtrudeGeometry(wBeamStdData.shape, {
+          depth: mm(wUnitLen),
+          bevelEnabled: false,
+          curveSegments: 1,
+        });
+        wUnitGeo.rotateY(-Math.PI / 2);
+        wUnitGeo.translate(mm(wUnitLen), 0, 0);
+
+        const xThrieSplice = -halfTotalSpan;
+        const xTransMidPost = xThrieSplice - 1000;
+        const xWSplice = xThrieSplice - 2000;
+        const xWEnd = xWSplice - 4000;
+        minWorldX = xWEnd - 150;
+
+        // Intermediate post at 1000 mm mid-transition bay (H 2196)
+        addPostFootingUnit(xTransMidPost, 'trans-mid', false);
+
+        for (const side of railSides) {
+          const { zSign, railZBase, tag } = side;
+          const tGeo = createH2196TransitionBeamGeo(wData.fullCenter, thrieCenter, zSign, 1.35);
+          // 2300 mm rail: local x=0 -> W-beam splice end (xWSplice - 150), x=2300 -> Thrie splice end (xThrieSplice + 150)
+          addMesh(group, tGeo, mats.galvanizedSteel, {
+            x: mm(xWSplice - 150),
+            y: mm(beamCenterY),
+            z: mm(railZBase + 3.0 * zSign),
+            name: `h2196-transition-rail-${tag}`,
+            label: 'H 2196 Thrie-to-W-Beam Transition Rail',
+            dimsMm: '2300 × 312→502 × 2.7 mm (1658 mm taper)',
+            materialName: 'Grade HA300 Steel · Hot-Dip Galvanized (H 2196)',
+          });
+
+          // Tapered spacer blockout at mid-transition post (H 2196 19×64 slot location)
+          const midBlkDepth = Math.abs(railZBase) - postSpec.d / 2;
+          createBoxMm(group, 100, 380, midBlkDepth, mats.galvanizedSteel, {
+            x: mm(xTransMidPost),
+            y: mm(beamCenterY),
+            z: mm(zSign * (postSpec.d / 2 + midBlkDepth / 2)),
+            name: `trans-mid-blockout-${tag}`,
+            label: 'H 2196 Transition Intermediate Blockout',
+            dimsMm: `${Math.round(midBlkDepth)} × 100 × 380 mm`,
+            materialName: 'Hot-Dip Galvanized Steel (H 2196)',
+          });
+
+          // H 2197 12-bolt splice at Thrie-beam junction
+          addThrieSpliceBoltsAt(xThrieSplice, railZBase, zSign, `h2196-thrie-splice-${tag}`);
+
+          // Continuing 4.3 m W-beam bay on left of H 2196 transition
+          const wWrap = new THREE.Group();
+          wWrap.position.set(
+            mm(zSign > 0 ? xWEnd - 150 : xWSplice + 150),
+            mm(beamCenterY),
+            mm(railZBase)
+          );
+          if (zSign < 0) wWrap.rotation.y = Math.PI;
+          addMesh(wWrap, wUnitGeo, mats.galvanizedSteel, {
+            name: `h2196-wbeam-continuation-${tag}`,
+            label: 'Connecting H 2112C W-Beam Guardrail',
+            dimsMm: '4300 × 312 × 85 × 3.5 mm (aligned at CL 624 mm)',
+            materialName: 'Grade S275 Steel · Hot-Dip Galvanized (H 2196 / H 2112C)',
+          });
+          group.add(wWrap);
+
+          // 8-bolt W-beam splice at xWSplice (H 2196)
+          const { slopeSample: wSlope } = wBeamStdData;
+          for (const colDx of [-108, +108]) {
+            for (const halfSign of [+1, -1]) {
+              for (const wPt of [wSlope.innerMid, wSlope.outerMid]) {
+                const nVec = new THREE.Vector3(0, halfSign * wPt.normalV, zSign * wPt.normalU).normalize();
+                addM16RoundHeadBolt(group, mats, {
+                  headPosMm: {
+                    x: xWSplice + colDx,
+                    y: beamCenterY + halfSign * wPt.v + nVec.y * 2.0,
+                    z: railZBase + zSign * (wPt.u + 3.0) + nVec.z * 2.0,
+                  },
+                  boltDir: nVec.clone().negate(),
+                  shankLenMm: 32,
+                  nutOffsetMm: 10,
+                  label: `H 2196 W-Beam Splice Bolt (M16×32)`,
+                });
+              }
+            }
+          }
+        }
+
+        // H 2196: 1500 long RHS 100×50×5 posts + 310×310 concrete footings at W-beam splice & outer end
+        const wRhsGeo = createHollowRhsGeo(100, 50, 5, 1500);
+        for (const [idxW, xW] of [xWSplice, xWEnd].entries()) {
+          const wPostTopY = beamCenterY + 55; // 679 mm
+          addMesh(group, wRhsGeo, mats.galvanizedSteel, {
+            x: mm(xW),
+            y: mm(wPostTopY - 1500),
+            z: 0,
+            name: `h2196-rhs-post-${idxW}`,
+            label: 'H 2196 W-Beam 1500 mm RHS Post',
+            dimsMm: '100 × 50 × 5 × 1500 mm RHS Steel Post',
+            materialName: 'Grade S275/S355 Steel · Hot-Dip Galvanized (H 2196 / H 2123A)',
+          });
+          createConcreteFootingMm(group, 310, 310, 950, null, mats, {
+            x: mm(xW),
+            z: 0,
+            concreteGrade: 'Grade 20/20 Concrete Footing (H 2196 W-Beam)',
+          });
+          // Cleat + Strut connecting W-beam post at Z=0 to railZBase
+          for (const side of railSides) {
+            const strutLen = Math.abs(side.railZBase) - 50;
+            createBoxMm(group, 75, 290, strutLen, mats.galvanizedSteel, {
+              x: mm(xW),
+              y: mm(beamCenterY),
+              z: mm(side.zSign * (50 + strutLen / 2)),
+              name: `h2196-wbeam-blockout-${idxW}-${side.tag}`,
+              label: 'H 2196 / H 2125B W-Beam Spacer Blockout',
+              dimsMm: `${Math.round(strutLen)} × 75 × 290 mm`,
+              materialName: 'Grade S275 Steel · Hot-Dip Galvanized',
+            });
+          }
+        }
+      }
+
+      const midXMm = (minWorldX + maxWorldX) * 0.5;
+      group.position.x = mm(-midXMm);
+
+      const overallLen = Math.round(maxWorldX - minWorldX);
+      const rearReach = rearBlkSpec ? postSpec.d / 2 + rearBlkSpec.depth + 81 : postSpec.d / 2;
+      const frontReach = postSpec.d / 2 + frontBlkSpec.depth + 81;
+      const totalWidth = Math.round(frontReach + rearReach);
+
+      const configLabel = isBusContainment
+        ? `Bus Containment H 2238 (Front ${effFrontBlockout === 'modified' ? 'Modified 350 mm' : 'Standard 150 mm'} + Rear Standard 150 mm + Rear Rail)`
+        : isDoubleMedian
+          ? `Double-Sided Median H 2191A (Modified 350 mm${standardMedianOverride ? ' · enforced per H 2192A Note 2' : ''})`
+          : `Single-Sided Roadside (${effFrontBlockout === 'modified' ? 'Modified 350 mm H 2191A' : 'Standard 150 mm H 2192A'})`;
+
+      return {
+        group: rootGroup,
+        dimensionsMm: {
+          length: overallLen,
+          width: totalWidth,
+          height: beamTopY + (withCaps ? 6 : 0),
+        },
+        summary: `${railUnits} Thrie-beam unit(s) (${postCount + 1} posts @ 2.0 m c/c)${transitionMode === 'wbeam' ? ' + H 2196 2.3m W-Beam Transition' : ''} · ${configLabel} · ${postSpec.label}`,
       };
     },
   },

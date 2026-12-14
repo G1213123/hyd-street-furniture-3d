@@ -17,6 +17,10 @@ function findLinkedModelTarget(drawingCode) {
   if (/^H213[014]/.test(c)) return { modelId: 'h2130i' };
   if (/^H2135/.test(c)) return { modelId: 'h2135c' };
   if (/^H229[789]/.test(c)) return { modelId: 'h2297' };
+  if (/^H2108/.test(c)) return { modelId: 'h2108c' };
+  if (/^H2254/.test(c)) return { modelId: 'h2254', preset: { anchorConfig: 'left' } };
+  if (/^H2255/.test(c)) return { modelId: 'h2254', preset: { anchorConfig: 'left' } };
+  if (/^H2256/.test(c)) return { modelId: 'h2254', preset: { anchorConfig: 'units_only' } };
   if (/^H2103/.test(c)) return { modelId: 'h2104', preset: { barrierVariant: 'terminal' } };
   if (/^H2105\/2/.test(c)) return { modelId: 'h2104', preset: { barrierVariant: 'infill' } };
   if (/^H2104\/1/.test(c) || /^H2101/.test(c)) return { modelId: 'h2104', preset: { barrierVariant: 'single' } };
@@ -30,6 +34,13 @@ function findLinkedModelTarget(drawingCode) {
   if (/^H230[789]/.test(c)) return { modelId: 'h2309a' };
   if (/^H231[1-4]|^H214[01]/.test(c)) return { modelId: 'h2312' };
   if (/^H220[5-8]|^H2211/.test(c)) return { modelId: 'h2208f' };
+  if (/^H2191/.test(c)) return { modelId: 'h2190a', preset: { blockoutType: 'modified', barrierSide: 'double' } };
+  if (/^H2192|^H2194/.test(c)) return { modelId: 'h2190a', preset: { blockoutType: 'standard', barrierSide: 'single' } };
+  if (/^H2193/.test(c)) return { modelId: 'h2190a', preset: { blockoutType: 'modified', barrierSide: 'single' } };
+  if (/^H2195/.test(c)) return { modelId: 'h2190a', preset: { steelCap: 'capped' } };
+  if (/^H2196/.test(c)) return { modelId: 'h2190a', preset: { transitionMode: 'wbeam' } };
+  if (/^H2238/.test(c)) return { modelId: 'h2190a', preset: { barrierSide: 'bus_containment', blockoutType: 'modified' } };
+  if (/^H219[07]/.test(c)) return { modelId: 'h2190a' };
   if (/^H214[78]|^H219[89]|^H220[01]|^H2300/.test(c)) return { modelId: 'h2147g' };
   return null;
 }
@@ -48,6 +59,21 @@ function buildInitialParamsMap() {
   return map;
 }
 
+function normalizeModelParams(model, candidateParams) {
+  const next = { ...candidateParams };
+  for (const p of model.params || []) {
+    if (p.type !== 'select' || !Array.isArray(p.options)) continue;
+    const visibleOptions = p.options.filter((opt) => !opt.showWhen || opt.showWhen(next));
+    if (visibleOptions.length === 0) continue;
+    const current = next[p.key] ?? p.default;
+    const isValid = visibleOptions.some((opt) => String(opt.value) === String(current));
+    if (!isValid) {
+      next[p.key] = visibleOptions[0].value;
+    }
+  }
+  return next;
+}
+
 function mergeSavedParams(savedParamsByModel) {
   const base = buildInitialParamsMap();
   if (!savedParamsByModel || typeof savedParamsByModel !== 'object') return base;
@@ -59,6 +85,7 @@ function mergeSavedParams(savedParamsByModel) {
         base[m.id][p.key] = savedForModel[p.key];
       }
     }
+    base[m.id] = normalizeModelParams(m, base[m.id]);
   }
   return base;
 }
@@ -352,10 +379,10 @@ export default function HyDStudio() {
     shouldRefitRef.current = false;
     setParamsByModel((prev) => ({
       ...prev,
-      [activeModel.id]: {
+      [activeModel.id]: normalizeModelParams(activeModel, {
         ...prev[activeModel.id],
         [key]: value,
-      },
+      }),
     }));
   }
 
@@ -738,13 +765,24 @@ export default function HyDStudio() {
                   );
                 }
                 if (p.type === 'select') {
+                  const visibleOptions = p.options.filter(
+                    (opt) => !opt.showWhen || opt.showWhen(activeParams)
+                  );
+                  const effectiveVal = visibleOptions.some(
+                    (opt) => String(opt.value) === String(val)
+                  )
+                    ? val
+                    : visibleOptions[0]?.value ?? val;
                   return (
                     <div key={p.key} className="param-field">
                       <div className="param-label-row">
                         <label>{p.label}</label>
                       </div>
-                      <select value={String(val)} onChange={(e) => updateParam(p.key, e.target.value)}>
-                        {p.options.map((opt) => (
+                      <select
+                        value={String(effectiveVal)}
+                        onChange={(e) => updateParam(p.key, e.target.value)}
+                      >
+                        {visibleOptions.map((opt) => (
                           <option key={String(opt.value)} value={String(opt.value)}>
                             {opt.label}
                           </option>
@@ -896,13 +934,19 @@ export default function HyDStudio() {
                           type="button"
                           onClick={() => {
                             if (linkedTarget.preset) {
-                              setParamsByModel((prev) => ({
-                                ...prev,
-                                [linkedTarget.modelId]: {
+                              const linkedModel = HYD_MODELS.find((m) => m.id === linkedTarget.modelId);
+                              setParamsByModel((prev) => {
+                                const merged = {
                                   ...prev[linkedTarget.modelId],
                                   ...linkedTarget.preset,
-                                },
-                              }));
+                                };
+                                return {
+                                  ...prev,
+                                  [linkedTarget.modelId]: linkedModel
+                                    ? normalizeModelParams(linkedModel, merged)
+                                    : merged,
+                                };
+                              });
                             }
                             setActiveView('viewer');
                             handleSelectModel(linkedTarget.modelId, true);

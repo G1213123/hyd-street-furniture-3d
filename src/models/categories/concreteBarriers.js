@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mm, addMesh } from '../geometryHelpers.js';
+import { mm, addMesh, createBoxMm, createCylMm, getFinishMat } from '../geometryHelpers.js';
 
 // ============================================================================
 // 2D Fillet, Polyline & Polygon Utilities (coordinates in mm unless noted)
@@ -1055,6 +1055,174 @@ function appendSingleFacedRun(parent, mats, geos, { units, gap, startX, zCenterM
   }
 }
 
+function pushTriOriented(positions, a, b, c, outwardVec) {
+  const ux = b.x - a.x;
+  const uy = b.y - a.y;
+  const uz = b.z - a.z;
+  const vx = c.x - a.x;
+  const vy = c.y - a.y;
+  const vz = c.z - a.z;
+  const nx = uy * vz - uz * vy;
+  const ny = uz * vx - ux * vz;
+  const nz = ux * vy - uy * vx;
+  if (nx * outwardVec.x + ny * outwardVec.y + nz * outwardVec.z < 0) {
+    pushTriIfNonZero(positions, a, c, b);
+  } else {
+    pushTriIfNonZero(positions, a, b, c);
+  }
+}
+
+function createRemovableUnitWithHolesGeo(unitLenMm, halfBaseMm, halfElbowMm, halfTopMm) {
+  const halfWAtY = (yMm) => halfElbowMm - ((yMm - 300) / 500) * (halfElbowMm - halfTopMm);
+  const yLow = 300;
+  const yHigh = 755;
+
+  const pTR = new THREE.Vector2(halfTopMm, 800);
+  const pER = new THREE.Vector2(halfElbowMm, 300);
+  const pTL = new THREE.Vector2(-halfTopMm, 800);
+  const pEL = new THREE.Vector2(-halfElbowMm, 300);
+  const fTopL = computeFillet(pEL, pTL, pTR, 40);
+  const fTopR = computeFillet(pTL, pTR, pER, 40);
+
+  const positions = [];
+
+  // 1. Sloped 84° side walls (y = 300..755) with 2 hollow Ø100 mm circular holes at x = 475, 1425, y = 460
+  // Supply outer rect CW and holes CCW so ShapeUtils.triangulateShape preserves exact vertex indexing
+  const rect = [
+    new THREE.Vector2(0, yLow),
+    new THREE.Vector2(0, yHigh),
+    new THREE.Vector2(unitLenMm, yHigh),
+    new THREE.Vector2(unitLenMm, yLow),
+  ];
+  const holeSpecs = [475, 1425].map((cx) => {
+    const pts = [];
+    const segs = 24;
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      pts.push(new THREE.Vector2(cx + 50 * Math.cos(a), 460 + 50 * Math.sin(a)));
+    }
+    return { cx, cy: 460, pts };
+  });
+
+  const allPts = [...rect, ...holeSpecs[0].pts, ...holeSpecs[1].pts];
+  const tris = THREE.ShapeUtils.triangulateShape(
+    rect.map((p) => p.clone()),
+    holeSpecs.map((h) => h.pts.map((p) => p.clone()))
+  );
+  const outPlusZ = new THREE.Vector3(0, 0, 1);
+  const outMinusZ = new THREE.Vector3(0, 0, -1);
+
+  for (const [ia, ib, ic] of tris) {
+    const pa = allPts[ia];
+    const pb = allPts[ib];
+    const pc = allPts[ic];
+    const za = halfWAtY(pa.y);
+    const zb = halfWAtY(pb.y);
+    const zc = halfWAtY(pc.y);
+
+    pushTriOriented(
+      positions,
+      new THREE.Vector3(mm(pa.x), mm(pa.y), mm(za)),
+      new THREE.Vector3(mm(pb.x), mm(pb.y), mm(zb)),
+      new THREE.Vector3(mm(pc.x), mm(pc.y), mm(zc)),
+      outPlusZ
+    );
+    pushTriOriented(
+      positions,
+      new THREE.Vector3(mm(pa.x), mm(pa.y), -mm(za)),
+      new THREE.Vector3(mm(pb.x), mm(pb.y), -mm(zb)),
+      new THREE.Vector3(mm(pc.x), mm(pc.y), -mm(zc)),
+      outMinusZ
+    );
+  }
+
+  // 2. Interior cylindrical bore liners pointing inward toward each hole axis
+  for (const { cx, cy, pts } of holeSpecs) {
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      const za = halfWAtY(a.y);
+      const zb = halfWAtY(b.y);
+      const midOut = new THREE.Vector3(cx - (a.x + b.x) * 0.5, cy - (a.y + b.y) * 0.5, 0);
+      const v0 = new THREE.Vector3(mm(a.x), mm(a.y), mm(za));
+      const v1 = new THREE.Vector3(mm(a.x), mm(a.y), -mm(za));
+      const v2 = new THREE.Vector3(mm(b.x), mm(b.y), -mm(zb));
+      const v3 = new THREE.Vector3(mm(b.x), mm(b.y), mm(zb));
+      pushTriOriented(positions, v0, v1, v2, midOut);
+      pushTriOriented(positions, v0, v2, v3, midOut);
+    }
+  }
+
+  // 3. Lower 55° walls + 50mm underside relief + Upper 40R crest along x = 0..unitLenMm
+  const padIn = Math.min(halfBaseMm - 40, 150);
+  const lowerChain = [
+    new THREE.Vector2(-halfWAtY(yLow), yLow),
+    new THREE.Vector2(-halfBaseMm, 0),
+    new THREE.Vector2(-(halfBaseMm - padIn), 0),
+    new THREE.Vector2(-(halfBaseMm - padIn), 50),
+    new THREE.Vector2(halfBaseMm - padIn, 50),
+    new THREE.Vector2(halfBaseMm - padIn, 0),
+    new THREE.Vector2(halfBaseMm, 0),
+    new THREE.Vector2(halfWAtY(yLow), yLow),
+  ];
+
+  const topLeftToRight = [new THREE.Vector2(-halfWAtY(yHigh), yHigh), fTopL.T1.clone()];
+  appendArcPoints(topLeftToRight, fTopL, 8);
+  topLeftToRight.push(fTopR.T1.clone());
+  appendArcPoints(topLeftToRight, fTopR, 8);
+  topLeftToRight.push(new THREE.Vector2(halfWAtY(yHigh), yHigh));
+  const topRightToLeft = topLeftToRight.slice().reverse();
+
+  const extrudeOpenChain = (chain) => {
+    for (let i = 0; i < chain.length - 1; i++) {
+      const p0 = chain[i];
+      const p1 = chain[i + 1];
+      // Outward 2D normal in (z, y) for CCW perimeter walk p0 -> p1: (dy, -dz)
+      const outDir = new THREE.Vector3(0, -(p1.x - p0.x), p1.y - p0.y);
+      const v0 = new THREE.Vector3(0, mm(p0.y), mm(p0.x));
+      const v1 = new THREE.Vector3(mm(unitLenMm), mm(p0.y), mm(p0.x));
+      const v2 = new THREE.Vector3(mm(unitLenMm), mm(p1.y), mm(p1.x));
+      const v3 = new THREE.Vector3(0, mm(p1.y), mm(p1.x));
+      pushTriOriented(positions, v0, v1, v2, outDir);
+      pushTriOriented(positions, v0, v2, v3, outDir);
+    }
+  };
+  extrudeOpenChain(lowerChain);
+  extrudeOpenChain(topRightToLeft);
+
+  // 4. End Caps at x = 0 (-X) and x = unitLenMm (+X)
+  const capPoly = dedupePolygon2D([...lowerChain, ...topRightToLeft]);
+  const capTris = THREE.ShapeUtils.triangulateShape(
+    capPoly.map((p) => p.clone()),
+    []
+  );
+  const outNegX = new THREE.Vector3(-1, 0, 0);
+  const outPosX = new THREE.Vector3(1, 0, 0);
+  for (const [i0, i1, i2] of capTris) {
+    const a = capPoly[i0];
+    const b = capPoly[i1];
+    const c = capPoly[i2];
+    pushTriOriented(
+      positions,
+      new THREE.Vector3(0, mm(a.y), mm(a.x)),
+      new THREE.Vector3(0, mm(b.y), mm(b.x)),
+      new THREE.Vector3(0, mm(c.y), mm(c.x)),
+      outNegX
+    );
+    pushTriOriented(
+      positions,
+      new THREE.Vector3(mm(unitLenMm), mm(a.y), mm(a.x)),
+      new THREE.Vector3(mm(unitLenMm), mm(b.y), mm(b.x)),
+      new THREE.Vector3(mm(unitLenMm), mm(c.y), mm(c.x)),
+      outPosX
+    );
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return toCreasedNormals(geo, Math.PI / 6);
+}
+
 export const CONCRETE_BARRIER_MODELS = [
   {
     id: 'h2104',
@@ -1334,6 +1502,447 @@ export const CONCRETE_BARRIER_MODELS = [
         group,
         dimensionsMm: { length: totalL, width: totalWidth, height: 1050 },
         summary: `H 2105/2 With ${isGranular ? 'Granular Fill + 50mm Topping' : 'Planter Soil'} · ${infillWidth}mm infill · ${units} pair(s)`,
+      };
+    },
+  },
+
+  {
+    id: 'h2108c',
+    drawingNo: 'H 2108C',
+    title: 'Emergency Crash Gate',
+    category: 'Concrete Profile & Median Barriers',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2108c.pdf',
+    description:
+      'Removable red-painted DN 50 & DN 20 tubular steel emergency crash gate with cantilevered rounded wings, X-braced 1200 mm central frame, Ø45×900 mm cast iron shear rods sliding into DN 50 concrete-embedded sleeves, and 600×600×600 mm Grade 20/20 footings.',
+    specs: {
+      steel: 'DN 50 Type L2 G.I. perimeter frame (OD 60.3 mm) + DN 20 X-bracing (OD 26.9 mm) · Ø45×900 mm Cast Iron Rods + M10 bolts',
+      concrete: '2× Grade 20/20 concrete footings (600×600×600 mm) with 150×150×460 mm weak-mortar recesses & DN 50 sleeves',
+      finish: 'Galvanized to BS EN 10255 + Paint System I Red (H 2108C Note 2)',
+      notes: 'Center bay 1200 mm; side wings adjustable 500–1200 mm (Note 3). Refer to H 2276 for emergency access gate at central reserve crossings (Note 5).',
+    },
+    params: [
+      {
+        key: 'wingWidth',
+        label: 'Side Wing Length (Note 3)',
+        type: 'range',
+        min: 500,
+        max: 1200,
+        step: 100,
+        default: 800,
+        unit: 'mm',
+      },
+      {
+        key: 'finish',
+        label: 'Gate Surface Finish (Note 2)',
+        type: 'select',
+        options: [
+          { value: 'red', label: 'Paint System I Red (Standard H 2108C)' },
+          { value: 'galv', label: 'Hot-Dip Galvanized Only' },
+        ],
+        default: 'red',
+      },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const wingW = Number(params.wingWidth) || 800;
+      const mat = getFinishMat(mats, params.finish || 'red');
+      const totalL = 1200 + wingW * 2;
+      const halfSpan = 600;
+      const halfOuterX = halfSpan + wingW;
+
+      // DN 50 (OD 60.3mm -> R = 30.15mm) perimeter frame: top CL y=935, lower CL y=405 (height diff 530, R_bend=265)
+      const yLow = 405;
+      const yHigh = 935;
+      const yMid = (yLow + yHigh) / 2; // 670 mm
+      const rBend = (yHigh - yLow) / 2; // 265 mm
+      const xBendCenter = halfOuterX - rBend;
+      const rTube50 = 30.15;
+      const rTube20 = 13.45;
+
+      // Build continuous closed loop for upper/lower horizontal rails + two semicircular end wings
+      const loopPts = [];
+      const addArcPts = (cx, cy, r, aStart, aEnd, steps = 16) => {
+        for (let i = 0; i <= steps; i++) {
+          const a = aStart + ((aEnd - aStart) * i) / steps;
+          loopPts.push(new THREE.Vector3(mm(cx + r * Math.cos(a)), mm(cy + r * Math.sin(a)), 0));
+        }
+      };
+      addArcPts(xBendCenter, yMid, rBend, -Math.PI / 2, Math.PI / 2, 18);
+      addArcPts(-xBendCenter, yMid, rBend, Math.PI / 2, (Math.PI * 3) / 2, 18);
+      loopPts.push(loopPts[0].clone());
+
+      const frameCurve = new THREE.CurvePath();
+      for (let i = 0; i < loopPts.length - 1; i++) {
+        frameCurve.add(new THREE.LineCurve3(loopPts[i], loopPts[i + 1]));
+      }
+      const frameGeo = new THREE.TubeGeometry(frameCurve, 120, mm(rTube50), 14, true);
+      addMesh(group, frameGeo, mat, {
+        name: 'crash_gate_frame',
+        label: 'DN 50 Tubular Crash Gate Frame (H 2108C)',
+        dimsMm: `${totalL} × 590 × 60.3 mm OD (R265 mm Wing Loops)`,
+        materialName: params.finish === 'galv' ? 'DN 50 Galvanized Steel Tube (BS EN 10255)' : 'DN 50 G.I. Tube · Paint System I Red (H 2108C)',
+      });
+
+      // Vertical DN 50 frame posts & buried sleeves/shear rods at x = ±600 mm
+      for (const sx of [-halfSpan, +halfSpan]) {
+        const tag = sx < 0 ? 'left' : 'right';
+
+        // Removable upper gate leg (y = 45..935 mm, leaving 5mm clearance gap above ground sleeve collar)
+        createCylMm(group, rTube50, rTube50, 890, mat, {
+          x: mm(sx),
+          y: mm(490),
+          z: 0,
+          name: `gate_leg_${tag}`,
+          label: 'DN 50 Vertical Gate Leg',
+          dimsMm: 'Ø60.3 × 890 mm (5 mm gap above ground collar)',
+          materialName: 'DN 50 G.I. Tube (BS EN 10255)',
+        }, 18);
+
+        // Ground-embedded DN 50 socket sleeve (-460..+40 mm)
+        createCylMm(group, rTube50, rTube50, 500, mats.galvanizedSteel, {
+          x: mm(sx),
+          y: mm(-210),
+          z: 0,
+          isFooting: true,
+          name: `ground_sleeve_${tag}`,
+          label: 'DN 50 Concrete-Embedded Sleeve',
+          dimsMm: 'Ø60.3 × 500 mm (-460 mm embedded + 40 mm lip)',
+          materialName: 'DN 50 Hot-Dip Galvanized Steel Sleeve',
+        }, 18);
+
+        // Ø45 × 900 mm Cast Iron Shear Rod inside post & sleeve (-330..+570 mm)
+        createCylMm(group, 22.5, 22.5, 900, mats.darkSteel, {
+          x: mm(sx),
+          y: mm(120),
+          z: 0,
+          name: `cast_iron_rod_${tag}`,
+          label: 'Ø45 × 900 mm Cast Iron Shear Rod (H 2108C)',
+          dimsMm: 'Ø45 × 900 mm (330 mm in sleeve, 570 mm in leg)',
+          materialName: 'Cast Iron Shear Rod (H 2108C)',
+        }, 16);
+
+        // 2× Ø10 mm locking/pin bolts through leg & sleeve collar
+        for (const boltY of [75, 260]) {
+          createCylMm(group, 5, 5, 92, mats.galvanizedSteel, {
+            x: mm(sx),
+            y: mm(boltY),
+            z: 0,
+            rx: Math.PI / 2,
+            name: `gate_pin_bolt_${tag}_${boltY}`,
+            label: 'Ø10 mm Gate Locking Bolt & Nut',
+            dimsMm: 'Ø10 × 92 mm Galvanized Bolt',
+            materialName: 'Galvanized Steel Bolt, Nut & Washer',
+          }, 10);
+        }
+
+        // 150×150×330 mm weak-mortar pocket & 600×600×600 mm Grade 20/20 footing
+        createBoxMm(group, 150, 330, 150, mats.concreteExposed, {
+          x: mm(sx),
+          y: mm(-165),
+          z: 0,
+          isFooting: true,
+          name: `weak_mortar_pocket_${tag}`,
+          label: '150×150 mm Weak Mortar Pocket (H 2108C)',
+          dimsMm: '150 × 150 × 330 mm Weak Mortar Infill',
+          materialName: 'Weak Mortar Infill inside 150×150 Recess',
+        });
+
+        createBoxMm(group, 600, 597, 600, mats.concreteFooting, {
+          x: mm(sx),
+          y: mm(-301.5),
+          z: 0,
+          isFooting: true,
+          name: `crash_gate_footing_${tag}`,
+          label: 'Grade 20/20 Concrete Footing (H 2108C)',
+          dimsMm: '600 × 600 × 600 mm (Grade 20/20)',
+          materialName: 'Grade 20/20 In-situ Concrete Footing',
+        });
+      }
+
+      // DN 20 (OD 26.9 mm) diagonal X-bracing inside 1200 mm central opening
+      const diagLen = Math.hypot(1200, yHigh - yLow);
+      const diagAngle = Math.atan2(yHigh - yLow, 1200);
+      for (const sign of [-1, +1]) {
+        createCylMm(group, rTube20, rTube20, diagLen, mat, {
+          x: 0,
+          y: mm(yMid),
+          z: 0,
+          rz: sign * (Math.PI / 2 - diagAngle),
+          name: `x_brace_${sign > 0 ? 'a' : 'b'}`,
+          label: 'DN 20 Diagonal Cross-Brace (H 2108C)',
+          dimsMm: `Ø26.9 × ${Math.round(diagLen)} mm`,
+          materialName: 'DN 20 G.I. Tube · Paint System I Red',
+        }, 12);
+      }
+
+      return {
+        group,
+        dimensionsMm: { length: totalL, width: 600, height: 965 },
+        summary: `H 2108C Emergency Crash Gate · 1200mm bay + 2×${wingW}mm wings · Ø45×900mm C.I. rods`,
+      };
+    },
+  },
+
+  {
+    id: 'h2254',
+    drawingNo: 'H 2254 – H 2256',
+    title: 'Removable Concrete Barrier (Traffic Diversion)',
+    category: 'Concrete Profile & Median Barriers',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2254.pdf',
+    description:
+      'Grade 30/20 removable precast concrete barrier system for contraflow & traffic diversion: H 2255 3000mm buried end anchor block, H 2256 1900mm surface-resting removable units with 100mm interlocking T20 U-bar pin joints & Ø40 drop-wedge locking pins, and H 2254 red/white painted top bands.',
+    specs: {
+      steel: 'T16/T20 rebar (40mm cover) · Hot-dip galvanized T20 U-bars (R40/60R) + Ø40mm drop-wedge Locking Pins + 20mm steel end plates',
+      concrete: 'Grade 30/20 (Class F3 formed, U3 unformed) · H 2255 anchor embedded 250mm; H 2256 units surface-resting with 50mm relief',
+      finish: 'H 2254 top surface painted in alternate red (BS 381C No. 538) and white bands · Ø100mm lift eyes',
+      notes: '3000mm anchor block + 1900mm removable units with 100mm pin joints. Base width 775+w mm (top 250+w mm), w <= 525mm (H 2255/56 Note 2).',
+    },
+    params: [
+      {
+        key: 'units',
+        label: 'Removable Units (1900mm/unit)',
+        type: 'range',
+        min: 1,
+        max: 5,
+        step: 1,
+        default: 3,
+        unit: 'units',
+      },
+      {
+        key: 'anchorConfig',
+        label: 'End Anchor Blocks (H 2255)',
+        type: 'select',
+        options: [
+          { value: 'left', label: 'Left 3m End Anchor Block + Units (H 2254)' },
+          { value: 'both', label: 'Both Ends 3m Anchor Blocks + Units' },
+          { value: 'units_only', label: 'Typical Removable Units Only (H 2256)' },
+        ],
+        default: 'left',
+      },
+      {
+        key: 'extraWidth',
+        label: "Widening Parameter 'w' (Note 2)",
+        type: 'range',
+        min: 0,
+        max: 500,
+        step: 50,
+        default: 0,
+        unit: 'mm',
+      },
+      {
+        key: 'redWhiteTop',
+        label: 'Red / White Top Stripes (H 2254)',
+        type: 'toggle',
+        default: true,
+      },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const units = Number(params.units) || 3;
+      const anchorCfg = params.anchorConfig || 'left';
+      const w = THREE.MathUtils.clamp(Number(params.extraWidth) || 0, 0, 525);
+      const redWhiteTop = params.redWhiteTop !== false;
+
+      const halfTop = (250 + w) / 2;
+      const halfElbow = halfTop + 500 * Math.tan(THREE.MathUtils.degToRad(6)); // 84° wall
+      const halfBase = (775 + w) / 2;
+      const baseWidth = Math.round(775 + w);
+      const topWidth = Math.round(250 + w);
+
+      const anchorLen = 3000;
+      const unitLen = 1900;
+      const pinGap = 100;
+      const hasLeftAnchor = anchorCfg === 'left' || anchorCfg === 'both';
+      const hasRightAnchor = anchorCfg === 'both';
+
+      const totalUnitsSpan = units * unitLen + Math.max(0, units - 1) * pinGap;
+      const totalL =
+        totalUnitsSpan +
+        (hasLeftAnchor ? anchorLen + pinGap : 0) +
+        (hasRightAnchor ? anchorLen + pinGap : 0);
+
+      let cursorX = -totalL / 2;
+
+      const anchorGeo = new THREE.ExtrudeGeometry(
+        (() => {
+          const pTR = new THREE.Vector2(mm(halfTop), mm(800));
+          const pER = new THREE.Vector2(mm(halfElbow), mm(300));
+          const pBR = new THREE.Vector2(mm(halfBase), 0);
+          const pTL = new THREE.Vector2(mm(-halfTop), mm(800));
+          const pEL = new THREE.Vector2(mm(-halfElbow), mm(300));
+          const pBL = new THREE.Vector2(mm(-halfBase), 0);
+          const fTopL = computeFillet(pEL, pTL, pTR, mm(40));
+          const fTopR = computeFillet(pTL, pTR, pER, mm(40));
+          const s = new THREE.Shape();
+          s.moveTo(pBL.x, 0);
+          s.lineTo(pEL.x, pEL.y);
+          s.lineTo(fTopL.T1.x, fTopL.T1.y);
+          s.absarc(fTopL.O.x, fTopL.O.y, mm(40), fTopL.a1, fTopL.a2, fTopL.clockwise);
+          s.lineTo(fTopR.T1.x, fTopR.T1.y);
+          s.absarc(fTopR.O.x, fTopR.O.y, mm(40), fTopR.a1, fTopR.a2, fTopR.clockwise);
+          s.lineTo(pER.x, pER.y);
+          s.lineTo(pBR.x, 0);
+          s.lineTo(pBR.x, -mm(250));
+          s.lineTo(pBL.x, -mm(250));
+          s.closePath();
+          return s;
+        })(),
+        { depth: mm(anchorLen), bevelEnabled: false, curveSegments: 8 }
+      );
+      anchorGeo.rotateY(Math.PI / 2);
+
+      const unitGeo = createRemovableUnitWithHolesGeo(unitLen, halfBase, halfElbow, halfTop);
+
+      // Shared T20 Hot-Dip Galvanized U-Bar eye projecting 50mm into the 100mm pin joint (R40 outer, Ø20mm)
+      const makeUBarGeo = (dirSign) => {
+        const p = new THREE.CurvePath();
+        const xIn = -dirSign * mm(180);
+        const xArc = dirSign * mm(42);
+        const r = mm(32);
+        p.add(new THREE.LineCurve3(new THREE.Vector3(xIn, 0, -r), new THREE.Vector3(xArc - dirSign * r, 0, -r)));
+        const curvePts = [];
+        for (let i = 0; i <= 12; i++) {
+          const a = -Math.PI / 2 + (Math.PI * i) / 12;
+          curvePts.push(
+            new THREE.Vector3(xArc + dirSign * r * Math.cos(a) - dirSign * r, 0, r * Math.sin(a))
+          );
+        }
+        for (let i = 0; i < curvePts.length - 1; i++) {
+          p.add(new THREE.LineCurve3(curvePts[i], curvePts[i + 1]));
+        }
+        p.add(new THREE.LineCurve3(new THREE.Vector3(xArc - dirSign * r, 0, r), new THREE.Vector3(xIn, 0, r)));
+        return createCappedTubeGeo(p, 36, mm(10), 10);
+      };
+      const uBarRightGeo = makeUBarGeo(+1);
+      const uBarLeftGeo = makeUBarGeo(-1);
+
+      const addPinConnectionAt = (xCenterMm) => {
+        // Interlocking T20 U-bars at upper (y=650 / 610) & lower (y=190 / 150) + Ø40mm Locking Pin
+        addMesh(group, uBarRightGeo, mats.galvanizedSteel, {
+          x: mm(xCenterMm - 50),
+          y: mm(650),
+          z: 0,
+          name: 'u_bar_upper_l',
+          label: 'T20 Galvanized U-Bar Loop (H 2256)',
+          dimsMm: 'Ø20 mm T20 U-Bar (40R, +50 mm projection)',
+          materialName: 'Grade 460 T20 Steel · Hot-Dip Galvanized',
+        });
+        addMesh(group, uBarLeftGeo, mats.galvanizedSteel, {
+          x: mm(xCenterMm + 50),
+          y: mm(610),
+          z: 0,
+          name: 'u_bar_upper_r',
+          label: 'T20 Galvanized U-Bar Loop (H 2256)',
+          dimsMm: 'Ø20 mm T20 U-Bar (40R, +50 mm projection)',
+          materialName: 'Grade 460 T20 Steel · Hot-Dip Galvanized',
+        });
+        addMesh(group, uBarRightGeo, mats.galvanizedSteel, {
+          x: mm(xCenterMm - 50),
+          y: mm(190),
+          z: 0,
+          name: 'u_bar_lower_l',
+          label: 'T20 Galvanized U-Bar Loop (H 2256)',
+          dimsMm: 'Ø20 mm T20 U-Bar (40R, +50 mm projection)',
+          materialName: 'Grade 460 T20 Steel · Hot-Dip Galvanized',
+        });
+        addMesh(group, uBarLeftGeo, mats.galvanizedSteel, {
+          x: mm(xCenterMm + 50),
+          y: mm(150),
+          z: 0,
+          name: 'u_bar_lower_r',
+          label: 'T20 Galvanized U-Bar Loop (H 2256)',
+          dimsMm: 'Ø20 mm T20 U-Bar (40R, +50 mm projection)',
+          materialName: 'Grade 460 T20 Steel · Hot-Dip Galvanized',
+        });
+
+        // Ø40mm Hot-Dip Galvanized Locking Pin + top L-handle
+        createCylMm(group, 20, 20, 620, mats.galvanizedSteel, {
+          x: mm(xCenterMm),
+          y: mm(400),
+          z: 0,
+          name: 'locking_pin',
+          label: 'Ø40 mm Drop-Wedge Locking Pin (H 2256)',
+          dimsMm: 'Ø40 × 620 mm + Top L-Handle',
+          materialName: 'Mild Steel · Hot-Dip Galvanized (H 2256)',
+        }, 16);
+        createCylMm(group, 10, 10, 110, mats.galvanizedSteel, {
+          x: mm(xCenterMm + 45),
+          y: mm(720),
+          z: 0,
+          rz: Math.PI / 2,
+          name: 'locking_pin_handle',
+          label: 'Locking Pin L-Handle (R16)',
+          dimsMm: 'Ø20 × 110 mm bent handle',
+          materialName: 'Mild Steel · Hot-Dip Galvanized (H 2256)',
+        }, 10);
+      };
+
+      const addAnchorBlockAt = (xStartMm, sideTag) => {
+        addMesh(group, anchorGeo, mats.concreteExposed, {
+          x: mm(xStartMm),
+          name: `anchor_block_${sideTag}`,
+          label: '3m Concrete End Anchor Block (H 2255)',
+          dimsMm: `3000 × ${baseWidth} × 1050 mm (250 mm buried base)`,
+          materialName: 'Grade 30/20 In-situ / Precast Concrete (H 2255)',
+        });
+      };
+
+      const pinCenters = [];
+
+      if (hasLeftAnchor) {
+        addAnchorBlockAt(cursorX, 'left');
+        pinCenters.push(cursorX + anchorLen + pinGap / 2);
+        cursorX += anchorLen + pinGap;
+      }
+
+      for (let i = 0; i < units; i++) {
+        const ux = cursorX;
+        addMesh(group, unitGeo, mats.concreteExposed, {
+          x: mm(ux),
+          name: `removable_unit_${i + 1}`,
+          label: `Typical Removable Barrier Unit #${i + 1} (H 2256)`,
+          dimsMm: `1900 × ${baseWidth} × 800 mm (Hollow Ø100 mm Lift Eyes, 50 mm Relief)`,
+          materialName: 'Grade 30/20 Precast Concrete (H 2256)',
+        });
+
+        // H 2254 alternate Red (BS 381C No. 538) & White painted top bands on 250+w mm top surface
+        if (redWhiteTop) {
+          const bandW = topWidth - 82;
+          const bands = 4;
+          const bandLen = unitLen / bands;
+          for (let b = 0; b < bands; b++) {
+            const isRed = (i * bands + b) % 2 === 0;
+            createBoxMm(group, bandLen - 2, 4, bandW, isRed ? mats.paintedRed : mats.whiteBand, {
+              x: mm(ux + b * bandLen + bandLen / 2),
+              y: mm(802),
+              z: 0,
+              name: `top_stripe_${i + 1}_${b}`,
+              label: `H 2254 Top Hazard Stripe (${isRed ? 'Red BS 381C No. 538' : 'White'})`,
+              dimsMm: `${Math.round(bandLen)} × ${Math.round(bandW)} mm painted stripe`,
+              materialName: isRed ? 'Road Barrier Paint · Red (BS 381C No. 538)' : 'Road Barrier Paint · White',
+            });
+          }
+        }
+
+        if (i < units - 1 || hasRightAnchor) {
+          pinCenters.push(ux + unitLen + pinGap / 2);
+        }
+        cursorX += unitLen + (i < units - 1 ? pinGap : 0);
+      }
+
+      if (hasRightAnchor) {
+        cursorX += pinGap;
+        addAnchorBlockAt(cursorX, 'right');
+      }
+
+      for (const px of pinCenters) {
+        addPinConnectionAt(px);
+      }
+
+      return {
+        group,
+        dimensionsMm: { length: totalL, width: baseWidth, height: hasLeftAnchor || hasRightAnchor ? 1050 : 800 },
+        summary: `H 2254–56 Removable Barrier · ${units} × 1900mm unit(s)${hasLeftAnchor ? ` + ${hasRightAnchor ? '2×' : ''}3m Anchor Block` : ''} · Width ${baseWidth}mm (w=${w}mm)`,
       };
     },
   },

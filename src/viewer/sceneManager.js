@@ -407,7 +407,7 @@ export class HyDSceneManager {
 
     // Align optional HK Roadside context to the active furniture type:
     // Footpath kerb front face sits at z = +0.41 m, road top at y = -0.125 m
-    if (modelDef.id === 'h2104') {
+    if (modelDef.id === 'h2104' || modelDef.id === 'h2254') {
       const halfWidthM = (built.dimensionsMm?.width || 385) / 2000;
       this.roadsideGroup.position.set(0, 0.125, -(0.41 + halfWidthM));
       this.roadLine.position.z = Math.max(0.92, halfWidthM + 0.78);
