@@ -107,8 +107,8 @@ export class HyDSceneManager {
 
     // Optional Hong Kong Roadside Context (footpath + granite kerb + carriageway)
     this.roadsideGroup = new THREE.Group();
-    const footpath = new THREE.Mesh(new THREE.BoxGeometry(10, 0.14, 3.2), this.mats.blockPaving);
-    footpath.position.set(0, -0.07, -1.352);
+    const footpath = new THREE.Mesh(new THREE.BoxGeometry(10, 0.09, 3.2), this.mats.blockPaving);
+    footpath.position.set(0, -0.045, -1.352);
     footpath.receiveShadow = true;
     this.roadsideGroup.add(footpath);
 

@@ -30,8 +30,13 @@ function findLinkedModelTarget(drawingCode) {
   if (/^H212[89]/.test(c)) return { modelId: 'h2112c', preset: { postSpacing: '2000' } };
   if (/^H211[2-9]|^H212[0-7]/.test(c)) return { modelId: 'h2112c' };
   if (/^H2179/.test(c)) return { modelId: 'h2179c' };
+  if (/^H2189\/1/.test(c)) return { modelId: 'h2189_1_t1' };
+  if (/^H2189\/2/.test(c)) return { modelId: 'h2189_2a' };
+  if (/^H2246/.test(c)) return { modelId: 'h2246a' };
   if (/^H2247/.test(c)) return { modelId: 'h2247' };
-  if (/^H230[789]/.test(c)) return { modelId: 'h2309a' };
+  if (/^H2307/.test(c)) return { modelId: 'h2307a' };
+  if (/^H2308/.test(c)) return { modelId: 'h2308a' };
+  if (/^H2309/.test(c)) return { modelId: 'h2309a' };
   if (/^H231[1-4]|^H214[01]/.test(c)) return { modelId: 'h2312' };
   if (/^H220[5-8]|^H2211/.test(c)) return { modelId: 'h2208f' };
   if (/^H2191/.test(c)) return { modelId: 'h2190a', preset: { blockoutType: 'modified', barrierSide: 'double' } };
@@ -199,7 +204,7 @@ export default function HyDStudio() {
 
       const rawModelId = urlModelId || saved.activeModelId;
       const legacyVariant = LEGACY_CONCRETE_MAP[rawModelId];
-      const candidateModelId = legacyVariant ? 'h2104' : rawModelId;
+      const candidateModelId = legacyVariant ? 'h2104' : rawModelId === 'h2189_1' ? 'h2189_1_t1' : rawModelId;
       if (candidateModelId && HYD_MODELS.some((m) => m.id === candidateModelId)) {
         setActiveModelId(candidateModelId);
       }
