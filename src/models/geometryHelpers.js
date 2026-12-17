@@ -185,6 +185,9 @@ export function createVisibilityBandMm(parent, radiusMm, bandHeightMm, yCenterM,
 export function getFinishMat(mats, finish) {
   if (finish === 'black') return mats.paintedBlack;
   if (finish === 'grey') return mats.paintedGrey;
+  if (finish === 'charcoal') return mats.paintedCharcoal;
+  if (finish === 'blue') return mats.paintedBlue;
+  if (finish === 'lightGrey') return mats.paintedLightGrey;
   if (finish === 'yellow') return mats.paintedYellow;
   if (finish === 'green') return mats.paintedGreen;
   if (finish === 'red') return mats.paintedRed;

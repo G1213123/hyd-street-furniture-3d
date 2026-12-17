@@ -274,11 +274,32 @@ export function createMaterialLibrary() {
       userData: { materialLabel: 'Galvanized Steel · Powdercoat / Paint Yellow (RAL 1036 / BS 381C)' },
     }),
     paintedGreen: new THREE.MeshStandardMaterial({
-      // BS 381C No.262 Restricted Zone Green
+      // BS 381C No.262 / RAL 6000 Patina Green
       color: 0x246b45,
       metalness: 0.2,
       roughness: 0.45,
-      userData: { materialLabel: 'Galvanized Steel · Restricted Zone Green (BS 381C No.262)' },
+      userData: { materialLabel: 'Galvanized Steel · Green (BS 381C No.262 / RAL 6000)' },
+    }),
+    paintedCharcoal: new THREE.MeshStandardMaterial({
+      // RAL 7021 Charcoal Grey (Type 7 & 8 Railings)
+      color: 0x2f3439,
+      metalness: 0.22,
+      roughness: 0.52,
+      userData: { materialLabel: 'Galvanized Steel · Powdercoat Charcoal Grey (RAL 7021)' },
+    }),
+    paintedBlue: new THREE.MeshStandardMaterial({
+      // NCS 1548-R89B Blue (Type 9 Railing)
+      color: 0x2f74b5,
+      metalness: 0.2,
+      roughness: 0.45,
+      userData: { materialLabel: 'Galvanized Steel · Blue Powdercoat (NCS 1548-R89B)' },
+    }),
+    paintedLightGrey: new THREE.MeshStandardMaterial({
+      // NCS 2010-R90B Cool Light Grey (Type 9 Railing)
+      color: 0xaab2ba,
+      metalness: 0.25,
+      roughness: 0.48,
+      userData: { materialLabel: 'Galvanized Steel · Cool Grey Powdercoat (NCS 2010-R90B)' },
     }),
     paintedRed: new THREE.MeshStandardMaterial({
       // BS 381C No.537 Restricted Zone Red

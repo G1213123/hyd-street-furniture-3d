@@ -13,10 +13,24 @@ const LEGACY_CONCRETE_MAP = {
 
 function findLinkedModelTarget(drawingCode) {
   const c = drawingCode.toUpperCase();
-  if (/^H2132/.test(c)) return { modelId: 'h2132h' };
-  if (/^H213[014]/.test(c)) return { modelId: 'h2130i' };
-  if (/^H2135/.test(c)) return { modelId: 'h2135c' };
+  if (/^H2132|^H2138/.test(c)) return { modelId: 'h2132h' };
+  if (/^H213[014]|^H2277/.test(c)) return { modelId: 'h2130i' };
+  if (/^H2135|^H2144/.test(c)) return { modelId: 'h2135c' };
+  if (/^H2136/.test(c)) return { modelId: 'h2136b' };
+  if (/^H2259|^H226[012]/.test(c)) return { modelId: 'h2259' };
+  if (/^H227[12]/.test(c)) return { modelId: 'h2271' };
+  if (/^H228[23]/.test(c)) return { modelId: 'h2282a' };
+  if (/^H2284|^H2286/.test(c)) return { modelId: 'h2284' };
+  if (/^H2285/.test(c)) return { modelId: 'h2285' };
+  if (/^H2287|^H2289/.test(c)) return { modelId: 'h2287' };
+  if (/^H2288/.test(c)) return { modelId: 'h2288' };
+  if (/^H229[01]/.test(c)) return { modelId: 'h2290' };
+  if (/^H2292|^H2294/.test(c)) return { modelId: 'h2292', preset: { typeVariant: 'type10' } };
+  if (/^H2293/.test(c)) return { modelId: 'h2292', preset: { typeVariant: 'type11' } };
+  if (/^H2295/.test(c)) return { modelId: 'h2295', preset: { includeEndPanel: false } };
+  if (/^H2296/.test(c)) return { modelId: 'h2295', preset: { includeEndPanel: true } };
   if (/^H229[789]/.test(c)) return { modelId: 'h2297' };
+  if (/^H2310/.test(c)) return { modelId: 'h2310' };
   if (/^H2108/.test(c)) return { modelId: 'h2108c' };
   if (/^H2254/.test(c)) return { modelId: 'h2254', preset: { anchorConfig: 'left' } };
   if (/^H2255/.test(c)) return { modelId: 'h2254', preset: { anchorConfig: 'left' } };
@@ -111,6 +125,8 @@ export default function HyDStudio() {
   const [wireframe, setWireframe] = useState(false);
   const [concreteOpacity, setConcreteOpacity] = useState(100);
   const [hiddenCount, setHiddenCount] = useState(0);
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(true);
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(true);
 
   const [hudState, setHudState] = useState({
     summary: '',
@@ -248,6 +264,13 @@ export default function HyDStudio() {
       if (typeof saved.stocktakeModeledOnly === 'boolean') {
         setStocktakeModeledOnly(saved.stocktakeModeledOnly);
       }
+      if (window.innerWidth <= 900) {
+        setLeftSidebarOpen(false);
+        setRightSidebarOpen(false);
+      } else {
+        if (typeof saved.leftSidebarOpen === 'boolean') setLeftSidebarOpen(saved.leftSidebarOpen);
+        if (typeof saved.rightSidebarOpen === 'boolean') setRightSidebarOpen(saved.rightSidebarOpen);
+      }
     } catch {
       // Ignore storage/URL parsing errors in restricted environments
     }
@@ -316,6 +339,8 @@ export default function HyDStudio() {
           concreteOpacity,
           stocktakeCategory,
           stocktakeModeledOnly,
+          leftSidebarOpen: window.innerWidth > 900 ? leftSidebarOpen : undefined,
+          rightSidebarOpen: window.innerWidth > 900 ? rightSidebarOpen : undefined,
         })
       );
       const url = new URL(window.location.href);
@@ -337,6 +362,8 @@ export default function HyDStudio() {
     concreteOpacity,
     stocktakeCategory,
     stocktakeModeledOnly,
+    leftSidebarOpen,
+    rightSidebarOpen,
   ]);
 
   const filteredModels = useMemo(() => {
@@ -375,9 +402,32 @@ export default function HyDStudio() {
     });
   }, [stocktakeCategory, stocktakeModeledOnly, stocktakeSearch]);
 
+  function toggleLeftSidebar() {
+    setLeftSidebarOpen((prev) => {
+      const next = !prev;
+      if (next && typeof window !== 'undefined' && window.innerWidth <= 900) {
+        setRightSidebarOpen(false);
+      }
+      return next;
+    });
+  }
+
+  function toggleRightSidebar() {
+    setRightSidebarOpen((prev) => {
+      const next = !prev;
+      if (next && typeof window !== 'undefined' && window.innerWidth <= 900) {
+        setLeftSidebarOpen(false);
+      }
+      return next;
+    });
+  }
+
   function handleSelectModel(modelId, refit = true) {
     shouldRefitRef.current = refit;
     setActiveModelId(modelId);
+    if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+      setLeftSidebarOpen(false);
+    }
   }
 
   function updateParam(key, value) {
@@ -445,13 +495,40 @@ export default function HyDStudio() {
         </div>
       </header>
 
-      <main id="view-viewer" className={`workspace${activeView !== 'viewer' ? ' hidden' : ''}`}>
-        <aside className="sidebar-left">
+      <main
+        id="view-viewer"
+        className={`workspace${activeView !== 'viewer' ? ' hidden' : ''}${
+          leftSidebarOpen ? '' : ' left-collapsed'
+        }${rightSidebarOpen ? '' : ' right-collapsed'}`}
+      >
+        {(leftSidebarOpen || rightSidebarOpen) && (
+          <div
+            className="drawer-backdrop"
+            onClick={() => {
+              setLeftSidebarOpen(false);
+              setRightSidebarOpen(false);
+            }}
+            aria-hidden="true"
+          />
+        )}
+        <aside className="sidebar-left" aria-hidden={!leftSidebarOpen}>
           <div className="panel-header">
             <h2>Parametric Models</h2>
-            <span className="pill" id="model-count-pill">
-              {filteredModels.length} Models
-            </span>
+            <div className="panel-header-actions">
+              <span className="pill" id="model-count-pill">
+                {filteredModels.length} Models
+              </span>
+              <button
+                id="collapse-left-btn"
+                className="panel-collapse-btn"
+                type="button"
+                title="Collapse Models Sidebar"
+                aria-label="Collapse Models Sidebar"
+                onClick={() => setLeftSidebarOpen(false)}
+              >
+                ‹
+              </button>
+            </div>
           </div>
           <div className="search-wrap">
             <input
@@ -605,20 +682,43 @@ export default function HyDStudio() {
           </div>
 
           <div className="viewport-toolbar">
-            <div className="btn-group">
-              {['iso', 'front', 'side', 'top'].map((cam) => (
+            <div className="toolbar-top-row">
+              <div className="btn-group toolbar-left-group">
                 <button
-                  key={cam}
-                  className="vp-btn"
-                  data-cam={cam}
+                  id="toggle-left-sidebar"
+                  className={`vp-btn vp-panel-btn${leftSidebarOpen ? ' active' : ''}`}
                   type="button"
-                  onClick={() => sceneMgrRef.current?.setCameraPreset(cam)}
+                  title={leftSidebarOpen ? 'Hide Models Panel' : 'Show Models Panel'}
+                  onClick={toggleLeftSidebar}
                 >
-                  {cam.charAt(0).toUpperCase() + cam.slice(1)}
+                  ☰ Models
                 </button>
-              ))}
+                <span className="toolbar-divider" aria-hidden="true" />
+                {['iso', 'front', 'side', 'top'].map((cam) => (
+                  <button
+                    key={cam}
+                    className="vp-btn"
+                    data-cam={cam}
+                    type="button"
+                    onClick={() => sceneMgrRef.current?.setCameraPreset(cam)}
+                  >
+                    {cam.charAt(0).toUpperCase() + cam.slice(1)}
+                  </button>
+                ))}
+              </div>
+              <div className="btn-group toolbar-specs-group">
+                <button
+                  id="toggle-right-sidebar"
+                  className={`vp-btn vp-panel-btn${rightSidebarOpen ? ' active' : ''}`}
+                  type="button"
+                  title={rightSidebarOpen ? 'Hide Parameters & Specs Panel' : 'Show Parameters & Specs Panel'}
+                  onClick={toggleRightSidebar}
+                >
+                  ⚙ Specs
+                </button>
+              </div>
             </div>
-            <div className="btn-group">
+            <div className="btn-group toolbar-right-group">
               <button
                 id="toggle-footings"
                 className={`vp-btn${footingsVisible ? ' active' : ''}`}
@@ -736,12 +836,24 @@ export default function HyDStudio() {
           </div>
         </section>
 
-        <aside className="sidebar-right">
+        <aside className="sidebar-right" aria-hidden={!rightSidebarOpen}>
           <div className="panel-header">
             <h2>Parameters &amp; Specs</h2>
-            <button id="reset-params-btn" className="btn-text" type="button" onClick={resetParams}>
-              Reset
-            </button>
+            <div className="panel-header-actions">
+              <button id="reset-params-btn" className="btn-text" type="button" onClick={resetParams}>
+                Reset
+              </button>
+              <button
+                id="collapse-right-btn"
+                className="panel-collapse-btn"
+                type="button"
+                title="Collapse Parameters Sidebar"
+                aria-label="Collapse Parameters Sidebar"
+                onClick={() => setRightSidebarOpen(false)}
+              >
+                ›
+              </button>
+            </div>
           </div>
           <div className="inspector-scroll">
             <p id="model-desc" className="model-desc">
