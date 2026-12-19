@@ -240,6 +240,37 @@ export function createTrafficSignTexture(signType = 'stop') {
   return tex;
 }
 
+export function createPitCoverLabelTexture({
+  text = 'ATC',
+  bgHex = '#2c3034',
+  fgHex = '#d8dde2',
+  borderHex = '#40464d',
+  aspect = 1.6,
+} = {}) {
+  if (typeof document === 'undefined') return null;
+  const w = 512;
+  const h = Math.max(128, Math.round(w / aspect));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = borderHex;
+  ctx.lineWidth = Math.max(8, Math.round(Math.min(w, h) * 0.05));
+  ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+  ctx.fillStyle = fgHex;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const fontSize = Math.round(Math.min(h * 0.56, (w * 0.78) / Math.max(2, text.length * 0.58)));
+  ctx.font = `700 ${fontSize}px "Arial", "Helvetica Neue", sans-serif`;
+  ctx.fillText(text, w / 2, h / 2, w * 0.86);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export function createMaterialLibrary() {
   const concreteTex = makeConcreteTexture();
   const asphaltTex = makeAsphaltTexture();
@@ -371,6 +402,42 @@ export function createMaterialLibrary() {
       metalness: 0.02,
       roughness: 0.88,
       userData: { materialLabel: '12-Strand Braided Polyamide Fibre Rope (Navy, ASTM D3801 V-0)' },
+    }),
+    castIron: new THREE.MeshStandardMaterial({
+      color: 0x33383e,
+      metalness: 0.62,
+      roughness: 0.56,
+      userData: { materialLabel: 'Cast Iron (BS EN 124 / BS 1452 Grade EN-GJL)' },
+    }),
+    pvcDuct: new THREE.MeshStandardMaterial({
+      color: 0x545d66,
+      metalness: 0.06,
+      roughness: 0.44,
+      userData: { materialLabel: 'UPVC Cable Duct (Class B / BS EN 1401)' },
+    }),
+    copper: new THREE.MeshStandardMaterial({
+      color: 0xb87042,
+      metalness: 0.85,
+      roughness: 0.28,
+      userData: { materialLabel: 'Copper Earth Electrode / Rod (Ø16 mm)' },
+    }),
+    mortarBed: new THREE.MeshStandardMaterial({
+      color: 0x8e908a,
+      metalness: 0.02,
+      roughness: 0.94,
+      userData: { materialLabel: '1:3 Cement Mortar Bedding & Haunching' },
+    }),
+    foamSeal: new THREE.MeshStandardMaterial({
+      color: 0xc9b47e,
+      metalness: 0.02,
+      roughness: 0.9,
+      userData: { materialLabel: 'Expandable Resin Foam / Denso Gas-Sealing Material' },
+    }),
+    polyProp: new THREE.MeshStandardMaterial({
+      color: 0x2d537a,
+      metalness: 0.05,
+      roughness: 0.42,
+      userData: { materialLabel: 'Moulded Polypropylene Single-Piece Duct Plug' },
     }),
     asphalt: new THREE.MeshStandardMaterial({
       map: asphaltTex,

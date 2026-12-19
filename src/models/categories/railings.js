@@ -778,249 +778,6 @@ export const RAILING_MODELS = [
   },
 
   {
-    id: 'h2135c',
-    drawingNo: 'H 2135C',
-    title: 'Tubular Amenity Railings',
-    category: 'Pedestrian & Control Railings',
-    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2135c.pdf',
-    description: 'Continuous bent DN 50 G.I. tubular amenity guardrail with 150mm corner bend radii and 300×300mm concrete footings.',
-    specs: {
-      steel: 'Grade 43 (BS 4360) DN 50 G.I. Tube (Ø60.3mm)',
-      concrete: 'Grade 20/20 (300×300×250mm min.)',
-      finish: 'Hot-dip galvanized (GS Section 18)',
-      notes: 'L1 = 1500–2500mm (max 2000mm if footway >2m, max 2500mm if footway <2m). No site welding.',
-    },
-    params: [
-      { key: 'bays', label: 'Number of Units', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'units' },
-      { key: 'spanL1', label: 'Unit Span (L1)', type: 'range', min: 1500, max: 2500, step: 100, default: 2000, unit: 'mm' },
-      { key: 'gap', label: 'Gap Between Units', type: 'range', min: 150, max: 500, step: 50, default: 250, unit: 'mm' },
-      { key: 'finish', label: 'Surface Finish', type: 'select', options: [{ value: 'galv', label: 'Hot-Dip Galvanized' }, { value: 'grey', label: 'Painted Grey' }, { value: 'yellow', label: 'Painted Yellow' }], default: 'galv' },
-    ],
-    build(params, mats) {
-      const group = new THREE.Group();
-      const mat = getFinishMat(mats, params.finish);
-      const bays = Number(params.bays);
-      const span = Number(params.spanL1);
-      const gap = Number(params.gap);
-      const totalL = bays * span + (bays - 1) * gap;
-      const startX = -totalL / 2;
-      const tubeRadiusMm = 30.15; // DN 50 = 60.3mm OD
-      const heightMm = 1000;
-
-      for (let i = 0; i < bays; i++) {
-        const x0 = startX + i * (span + gap);
-        const x1 = x0 + span;
-        const path = makeRoundedBentTubePath(
-          [
-            [x0, -200, 0],
-            [x0, heightMm - tubeRadiusMm, 0],
-            [x1, heightMm - tubeRadiusMm, 0],
-            [x1, -200, 0],
-          ],
-          150
-        );
-        const geo = new THREE.TubeGeometry(path, 256, mm(tubeRadiusMm), 16, false);
-        addMesh(group, geo, mat, {
-          name: `tubular_rail_${i}`,
-          label: 'DN 50 Bent Tubular Amenity Rail',
-          dimsMm: `Ø60.3 mm · Span ${span} × H 1000 mm (150R)`,
-          materialName: 'Grade 43 (BS 4360) DN 50 G.I. Tube · Hot-Dip Galvanized',
-        });
-
-        createConcreteFootingMm(group, 300, 300, 250, null, mats, { x: mm(x0), z: 0 });
-        createConcreteFootingMm(group, 300, 300, 250, null, mats, { x: mm(x1), z: 0 });
-      }
-
-      return {
-        group,
-        dimensionsMm: { length: totalL, width: 60.3, height: heightMm },
-        summary: `${bays} × DN 50 G.I. U-frame @ ${span}mm span (150R bends)`,
-      };
-    },
-  },
-
-  {
-    id: 'h2297',
-    drawingNo: 'H 2297',
-    title: 'Type 13 Railing (High Visibility Panel)',
-    category: 'Pedestrian & Control Railings',
-    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2297.pdf',
-    description: 'High-visibility staggered pedestrian railing with 35mm Ø stainless steel top handrail, RAL 9017 black posts, and RAL 1036 powder-coated horizontal rails.',
-    specs: {
-      steel: 'GMS Flats (80×20, 50×20, 40×15) + Ø35×3 S.S. Top Rail',
-      concrete: 'Grade 20/20 (350×350×450mm footing)',
-      finish: 'Hot-dip galvanized + Powdercoat RAL 9017 / RAL 1036; S.S. Mill Finish',
-      notes: '1100mm above ground; 1500mm intermediate panel + optional 600mm end panel.',
-    },
-    params: [
-      { key: 'bays', label: 'Intermediate Panels (1500mm)', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'panels' },
-      { key: 'includeEndPanel', label: 'Include 600mm End Panel', type: 'toggle', default: true },
-      { key: 'railColor', label: 'Horizontal Rail Colour', type: 'select', options: [{ value: 'yellow', label: 'RAL 1036 Gold/Yellow (Standard)' }, { value: 'black', label: 'RAL 9017 Black' }], default: 'yellow' },
-    ],
-    build(params, mats) {
-      const group = new THREE.Group();
-      const bays = Number(params.bays);
-      const hasEnd = Boolean(params.includeEndPanel);
-      const panelLens = Array(bays).fill(1500);
-      if (hasEnd) panelLens.push(600);
-
-      const totalL = panelLens.reduce((a, b) => a + b, 0);
-      const startX = -totalL / 2;
-      const railMat = params.railColor === 'yellow' ? mats.paintedYellow : mats.paintedBlack;
-
-      let curX = startX;
-      for (let i = 0; i <= panelLens.length; i++) {
-        const px = mm(curX);
-        createBoxMm(group, 20, 1450, 80, mats.paintedBlack, {
-          x: px,
-          y: mm((1100 - 350) / 2),
-          name: 'post_80x20',
-          label: '80×20 GMS Outer Post',
-        });
-        createBoxMm(group, 50, 1450, 20, mats.paintedBlack, {
-          x: px,
-          y: mm((1100 - 350) / 2),
-          name: 'post_50x20',
-          label: '50×20 GMS Web Post',
-        });
-        createConcreteFootingMm(group, 350, 350, 450, { w: 250, h: 10, d: 250, yOffsetFromBottom: 50 }, mats, { x: px, z: 0 });
-        if (i < panelLens.length) curX += panelLens[i];
-      }
-
-      createCylMm(group, 17.5, 17.5, totalL + 80, mats.stainlessSteel, {
-        x: 0,
-        y: mm(1100 - 17.5),
-        rz: Math.PI / 2,
-        name: 'ss_handrail',
-        label: 'Ø35×3 S.S. Top Handrail',
-        materialName: 'Stainless Steel Hollow Section (Mill Finish)',
-      }, 20);
-
-      curX = startX;
-      for (let i = 0; i < panelLens.length; i++) {
-        const len = panelLens[i];
-        const innerL = len - 150;
-        const cx = mm(curX + len / 2);
-
-        for (const ry of [107.5, 392.5, 672.5, 957.5]) {
-          createBoxMm(group, innerL + 60, 15, 40, railMat, {
-            x: cx,
-            y: mm(ry),
-            name: 'horiz_rail',
-            label: '40×15 GMS Horizontal Rail',
-          });
-        }
-
-        for (const s of [-1, 1]) {
-          createBoxMm(group, 15, 865, 40, railMat, {
-            x: cx + s * mm(innerL / 2 + 22),
-            y: mm(532.5),
-            name: 'panel_stile',
-            label: '40×15 Panel End Stile',
-          });
-        }
-
-        const nBars = Math.max(3, Math.floor(innerL / 135));
-        const step = innerL / (nBars + 1);
-        for (let k = 1; k <= nBars; k++) {
-          const bx = cx - mm(innerL / 2) + mm(k * step);
-          createCylMm(group, 12.5, 12.5, 850, mats.galvanizedSteel, {
-            x: bx,
-            y: mm(532.5),
-            name: 'hv_bar',
-            label: '25mm Ø Vertical Infill Bar',
-          }, 12);
-        }
-
-        curX += len;
-      }
-
-      return {
-        group,
-        dimensionsMm: { length: totalL + 90, width: 90, height: 1100 },
-        summary: `${bays}×1500mm${hasEnd ? ' + 1×600mm end' : ''} · Ø35 SS handrail + RAL ${params.railColor === 'yellow' ? '1036' : '9017'}`,
-      };
-    },
-  },
-
-  {
-    id: 'h2136b',
-    drawingNo: 'H 2136B',
-    title: 'Tubular Trip Rails',
-    category: 'Pedestrian & Control Railings',
-    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2136b.pdf',
-    description: 'Low-profile 440mm high DN 50 G.I. tubular trip rail for delineating pedestrian/cycle boundaries, with 150mm top corner radii and 1800mm bay spans.',
-    specs: {
-      steel: 'Grade 43 (BS 4360) DN 50 G.I. Tube (Ø60.3mm)',
-      concrete: 'Grade 20/20 (300×300×250mm footing)',
-      finish: 'Hot-dip galvanized to BS EN ISO 1461',
-      notes: '440mm exposed height; 1800mm bay c/c; 150R top bends; footing lowered in block-paved footpath.',
-    },
-    params: [
-      { key: 'unitMode', label: 'Unit Configuration', type: 'select', options: [{ value: 'multiple', label: 'Multiple Unit (Continuous Rail)' }, { value: 'single', label: 'Single Unit (1800mm U-Frame)' }], default: 'multiple' },
-      { key: 'bays', label: 'Number of Bays (Multiple Unit)', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'bays' },
-      { key: 'footpathType', label: 'Footpath Paving Allowance', type: 'select', options: [{ value: 0, label: 'Concrete Footpath (0 mm)' }, { value: -90, label: 'Block-Paved (-90 mm Footing)' }], default: 0 },
-      { key: 'finish', label: 'Surface Finish', type: 'select', options: [{ value: 'galv', label: 'Hot-Dip Galvanized' }, { value: 'yellow', label: 'Painted Yellow' }, { value: 'grey', label: 'Painted Grey' }], default: 'galv' },
-    ],
-    build(params, mats) {
-      const group = new THREE.Group();
-      const mat = getFinishMat(mats, params.finish);
-      const isSingle = params.unitMode === 'single';
-      const bays = isSingle ? 1 : Number(params.bays);
-      const span = 1800;
-      const totalL = bays * span;
-      const startX = -totalL / 2;
-      const endX = startX + totalL;
-      const rTube = 30.15;
-      const topCenterY = 440 - rTube;
-      const footTopY = mm(Number(params.footpathType || 0));
-      const legBotMm = Number(params.footpathType || 0) - 200;
-
-      const mainPath = makeRoundedBentTubePath(
-        [
-          [startX, legBotMm, 0],
-          [startX, topCenterY, 0],
-          [endX, topCenterY, 0],
-          [endX, legBotMm, 0],
-        ],
-        150
-      );
-      const mainGeo = new THREE.TubeGeometry(mainPath, 160 + bays * 64, mm(rTube), 16, false);
-      addMesh(group, mainGeo, mat, {
-        name: 'trip_rail_frame',
-        label: 'DN 50 Bent Tubular Trip Rail',
-        dimsMm: `Ø60.3 mm · Span ${totalL} × H 440 mm (150R)`,
-        materialName: 'Grade 43 (BS 4360) DN 50 G.I. Tube · Hot-Dip Galvanized',
-      });
-
-      for (let i = 0; i <= bays; i++) {
-        const pxMm = startX + i * span;
-        if (i > 0 && i < bays) {
-          const legH = topCenterY - legBotMm;
-          createCylMm(group, rTube, rTube, legH, mat, {
-            x: mm(pxMm),
-            y: mm((topCenterY + legBotMm) / 2),
-            name: 'trip_mid_leg',
-            label: 'DN 50 Intermediate Vertical Leg',
-            dimsMm: `Ø60.3 × ${Math.round(legH)} mm`,
-          }, 16);
-        }
-        createConcreteFootingMm(group, 300, 300, 250, { w: 120, h: 6, d: 120, yOffsetFromBottom: 50 }, mats, {
-          x: mm(pxMm),
-          z: 0,
-          topY: footTopY,
-        });
-      }
-
-      return {
-        group,
-        dimensionsMm: { length: totalL + 60.3, width: 60.3, height: 440 },
-        summary: `${isSingle ? 'Single U-Unit' : `Multiple (${bays} bays)`} · DN 50 @ ${span}mm c/c · 440mm high`,
-      };
-    },
-  },
-
-  {
     id: 'h2282a',
     drawingNo: 'H 2282A',
     title: 'Type 4 Railing — For Control Purpose',
@@ -1390,35 +1147,32 @@ export const RAILING_MODELS = [
 
   {
     id: 'h2292',
-    drawingNo: 'H 2292 / H 2293',
-    title: 'Type 10 (Green) & Type 11 (Black/Yellow) Railing',
+    drawingNo: 'H 2292',
+    title: 'Type 10 Railing — For Control Purpose',
     category: 'Pedestrian & Control Railings',
     pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2292.pdf',
-    description: 'Ornamental control railing with Ø80×3.2mm R50 dome-capped CHS posts, continuous 40×20mm top flat rail, upper wing grid with circular steel rings, open center window, and lower vertical bars.',
+    description: 'Green (RAL 6000) control railing per H 2292 & H 2294 with uniform Ø80 R50 dome-capped posts, 3-point ∏-hinges (112, 532, 862mm), flatwise 40×20mm top & bottom rails, 20×40mm side stiles, and symmetric 20×10mm stepped window lattice (no rings).',
     specs: {
       steel: 'Grade 43 (BS 4360) Ø80×3.2 CHS, 40×20 & 20×10 Flats',
       concrete: 'Grade 20/20 (300×300×300mm footing, 200×200×5 plate)',
-      finish: 'Type 10: RAL 6000 Green; Type 11: RAL 9017 Black + RAL 1018 Yellow',
-      notes: '1000mm height; 1730mm bay c/c; continuous top rail & U-bracket joints per H2294.',
+      finish: 'Hot-dip galvanized + Green (RAL 6000)',
+      notes: '1000mm height; 1730mm bay c/c (1530mm inner, 14 × 100mm clr); flatwise 40×20 top (980–1000) & bottom (90–110) rails, 20×40 stiles (90–980), ∏-hinges at 112, 532 & 862mm.',
     },
     params: [
-      { key: 'typeVariant', label: 'Railing Type', type: 'select', options: [{ value: 'type10', label: 'Type 10 — Green (RAL 6000 · H 2292)' }, { value: 'type11', label: 'Type 11 — Black & Yellow (RAL 9017/1018 · H 2293)' }], default: 'type10' },
       { key: 'bays', label: 'Number of Bays', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'bays' },
+      { key: 'finish', label: 'Surface Finish', type: 'select', options: [{ value: 'green', label: 'Green (RAL 6000 · Standard)' }, { value: 'galv', label: 'Hot-Dip Galvanized' }], default: 'green' },
     ],
     build(params, mats) {
       const group = new THREE.Group();
-      const isType11 = params.typeVariant === 'type11';
-      const primaryMat = isType11 ? mats.paintedBlack : mats.paintedGreen;
-      const ringMat = isType11 ? mats.paintedYellow : mats.paintedGreen;
+      const primaryMat = params.finish === 'galv' ? mats.galvanizedSteel : mats.paintedGreen;
       const bays = Number(params.bays);
       const baySpan = 1730;
+      const postGapMm = 40;
       const totalL = bays * baySpan;
       const startX = -totalL / 2;
-      const panelOuterLen = baySpan - 120; // 1610mm
-      const innerSpan = panelOuterLen - 40; // 1570mm
-      const wingCols = [110, 220, 330, 435];
-      const wingW = 435;
-      const bracketYs = [110, 530, 860];
+      const panelOuterLen = baySpan - 2 * (40 + postGapMm); // 1570mm (x=80..1650)
+      const innerSpan = panelOuterLen - 40; // 1530mm (x=100..1630, 14 × 100mm clear bays)
+      const bracketYs = [112, 532, 862]; // H 2294 Section 1-1: 97 | 30 | 390 | 30 | 300 | 30 | 123
 
       for (let i = 0; i <= bays; i++) {
         addChsRailingPost(group, startX + i * baySpan, i > 0, i < bays, primaryMat, mats, {
@@ -1426,72 +1180,92 @@ export const RAILING_MODELS = [
           capType: 'dome',
           bracketYs,
           bracketMat: primaryMat,
-          wallLabel: `Ø80×3.2 G.M.S. C.H.S. Post (${isType11 ? 'H2293' : 'H2292'})`,
+          useH2286Hinge: true,
+          wallLabel: 'Ø80×3.2 G.M.S. C.H.S. Post (H2292/H2294)',
         });
       }
 
-      // Continuous 40x20 top flat rail lying flatwise along top of posts per H2294 Section 2-2
-      createBoxMm(group, totalL + 40, 20, 40, primaryMat, {
-        x: 0,
-        y: mm(970),
-        name: 'continuous_top_flat',
-        label: 'Continuous 40×20 Top Rail (H2294)',
-      });
-
-      const ringGeo = new THREE.TorusGeometry(mm(55), mm(8), 10, 24);
+      const barThick = 10;
+      const barDepthZ = 20;
+      // H 2292 internal vertical bars k=1..13 (x from left post center = 100 + 110*k - 5)
+      // Bars k=2, 5, 9, 12 stop at y=870mm under twin-column top openings; all others run full 110..980mm.
+      const shortVertKs = new Set([2, 5, 9, 12]);
+      // H 2292 internal 20×10 horizontal bars [yBot, startCol, endColInclusive] (14 clear cols 0..13)
+      const h2292HorizBars = [
+        // y=870..880 (open slots at col 3 & col 10)
+        [870, 0, 0],
+        [870, 1, 2],
+        [870, 4, 5],
+        [870, 6, 6],
+        [870, 7, 7],
+        [870, 8, 9],
+        [870, 11, 12],
+        [870, 13, 13],
+        // y=760..770
+        [760, 1, 1],
+        [760, 5, 5],
+        [760, 8, 8],
+        [760, 12, 12],
+        // y=650..660
+        [650, 0, 0],
+        [650, 6, 6],
+        [650, 7, 7],
+        [650, 13, 13],
+      ];
 
       for (let b = 0; b < bays; b++) {
-        const cx = mm(startX + b * baySpan + baySpan / 2);
+        const bayLeft = startX + b * baySpan;
+        const cx = mm(bayLeft + baySpan / 2);
 
-        // Panel horizontal rails at 860 (upper), 530 (mid), 110 (bottom) per H2292 & H2294 Section 2-2
-        for (const [ry, lbl] of [[860, '40×20 Upper Rail'], [530, '40×20 Mid Rail'], [110, '40×20 Bottom Rail']]) {
-          createBoxMm(group, panelOuterLen, 40, 20, primaryMat, { x: cx, y: mm(ry), name: 'panel_rail', label: lbl });
-        }
+        // Top bay 40×20 flat bar lying flatwise (20H×40Z) at y=980..1000mm with 3mm clearance to each Ø80 post face
+        createBoxMm(group, baySpan - 80 - 6, 20, 40, primaryMat, {
+          x: cx,
+          y: mm(990),
+          name: 'top_flat_rail',
+          label: '40×20 Top Flat Rail (flatwise 20H×40Z · 3mm clr to post)',
+        });
 
-        // Side 40x20 stiles spanning 90..880 (plus short vertical posts to continuous 970 rail)
+        // Bottom panel 40×20 flat bar lying flatwise (20H×40Z) at y=90..110mm
+        createBoxMm(group, panelOuterLen, 20, 40, primaryMat, {
+          x: cx,
+          y: mm(100),
+          name: 'bot_rail',
+          label: '40×20 Bottom Flat Rail (flatwise 20H×40Z · 90–110mm)',
+        });
+
+        // Side 20×40 vertical stiles (90..980mm) per H 2292 & H 2294 Section 3-3
         for (const s of [-1, 1]) {
-          createBoxMm(group, 20, 790, 40, primaryMat, {
+          createBoxMm(group, 20, 890, 40, primaryMat, {
             x: cx + s * mm(panelOuterLen / 2 - 10),
-            y: mm(485),
+            y: mm(535),
             name: 'panel_stile',
-            label: '40×20 Side Stile',
+            label: '20×40 Side Stile Flat (H2294 · 90–980mm)',
           });
         }
 
-        // Upper wing lattice (y=550..840) + decorative ring
-        for (const s of [-1, 1]) {
-          const wingCx = cx + s * mm(innerSpan / 2 - wingW / 2);
-          for (const hy of [655, 745]) {
-            createBoxMm(group, wingW, 18, 10, primaryMat, { x: wingCx, y: mm(hy), name: 'wing_horiz', label: '20×10 Wing Horizontal Bar' });
-          }
-          for (const col of wingCols) {
-            createBoxMm(group, 10, 710, 20, primaryMat, {
-              x: cx + s * mm(innerSpan / 2 - col),
-              y: mm(485),
-              name: 'wing_vert',
-              label: '20×10 Wing Vertical Bar',
-            });
-          }
-          // Decorative circular ring centered in the 2nd-inner wing bay (offset ~275mm from stile)
-          addMesh(group, ringGeo, ringMat, {
-            x: cx + s * mm(innerSpan / 2 - 275),
-            y: mm(695),
-            name: 'ornamental_ring',
-            label: 'Circular Accent Ring (110mm Ø)',
-            dimsMm: 'Ø126 OD × 16mm thk',
+        // 13 internal 20×10 vertical bars at 110mm c/c (100mm clear bays)
+        for (let k = 1; k <= 13; k++) {
+          const xMm = bayLeft + 100 + 110 * k - 5;
+          const yTop = shortVertKs.has(k) ? 870 : 980;
+          const hMm = yTop - 110;
+          createBoxMm(group, barThick, hMm, barDepthZ, primaryMat, {
+            x: mm(xMm),
+            y: mm(110 + hMm / 2),
+            name: 'wing_vert_bar',
+            label: `20×10 Vertical Bar (110–${yTop}mm)`,
           });
         }
 
-        // Lower 380mm open center vertical 20x10 bars (between the two 435mm wings)
-        const centerOpenW = innerSpan - 2 * wingW;
-        const nCenter = 5;
-        const cStep = centerOpenW / (nCenter + 1);
-        for (let k = 1; k <= nCenter; k++) {
-          createBoxMm(group, 10, 380, 20, primaryMat, {
-            x: cx - mm(centerOpenW / 2) + mm(k * cStep),
-            y: mm(320),
-            name: 'lower_center_bar',
-            label: '20×10 Lower Vertical Bar',
+        // Stepped symmetric 20×10 horizontal lattice bars (no rings) per H 2292
+        for (const [yBot, cStart, cEnd] of h2292HorizBars) {
+          const xStart = bayLeft + 100 + 110 * cStart;
+          const xEnd = bayLeft + 200 + 110 * cEnd;
+          const lenMm = xEnd - xStart;
+          createBoxMm(group, lenMm, barThick, barDepthZ, primaryMat, {
+            x: mm((xStart + xEnd) / 2),
+            y: mm(yBot + 5),
+            name: 'wing_horiz_grid',
+            label: `20×10 Horizontal Lattice Bar (y=${yBot}–${yBot + 10}mm)`,
           });
         }
       }
@@ -1499,7 +1273,174 @@ export const RAILING_MODELS = [
       return {
         group,
         dimensionsMm: { length: totalL + 80, width: 80, height: 1000 },
-        summary: `${bays} × 1730mm bay(s) · ${isType11 ? 'Type 11 (RAL 9017 + 1018 rings)' : 'Type 10 (RAL 6000 Green)'}`,
+        summary: `${bays} × 1730mm bay(s) · Type 10 (RAL 6000 Green · H 2292/2294 stepped lattice, no rings)`,
+      };
+    },
+  },
+
+  {
+    id: 'h2293',
+    drawingNo: 'H 2293',
+    title: 'Type 11 Railing — For Control Purpose',
+    category: 'Pedestrian & Control Railings',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2293.pdf',
+    description: 'Two-tone Black (RAL 9017) & Yellow (RAL 1018) control railing per H 2293 & H 2294 with uniform Ø80 R50 dome-capped posts, 3-point ∏-hinges (112, 532, 862mm), flatwise 40×20mm top & bottom rails, 20×40mm side stiles, 20×10mm frieze bar, and 5 yellow Ø100 OD flat rings per bay.',
+    specs: {
+      steel: 'Grade 43 (BS 4360) Ø80×3.2 CHS, 40×20 & 20×10 Flats',
+      concrete: 'Grade 20/20 (300×300×300mm footing, 200×200×5 plate)',
+      finish: 'Hot-dip galvanized + Black (RAL 9017) & Yellow (RAL 1018)',
+      notes: '1000mm height; 1730mm bay c/c (1530mm inner, 14 × 100mm clr); flatwise 40×20 top (980–1000) & bottom (90–110) rails, 20×40 stiles (90–980), 5 yellow Ø100 OD / Ø80 ID × 20mm flat rings per bay.',
+    },
+    params: [
+      { key: 'bays', label: 'Number of Bays', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'bays' },
+      { key: 'scheme', label: 'Colour Scheme', type: 'select', options: [{ value: 'black_yellow', label: 'Black (RAL 9017) + Yellow Rings (RAL 1018)' }, { value: 'galv', label: 'Hot-Dip Galvanized' }], default: 'black_yellow' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const isStd = params.scheme !== 'galv';
+      const primaryMat = isStd ? mats.paintedBlack : mats.galvanizedSteel;
+      const ringMat = isStd ? mats.paintedYellow : mats.galvanizedSteel;
+      const bays = Number(params.bays);
+      const baySpan = 1730;
+      const postGapMm = 40;
+      const totalL = bays * baySpan;
+      const startX = -totalL / 2;
+      const panelOuterLen = baySpan - 2 * (40 + postGapMm); // 1570mm (x=80..1650)
+      const innerSpan = panelOuterLen - 40; // 1530mm (x=100..1630, 14 × 100mm clear bays)
+      const bracketYs = [112, 532, 862]; // H 2294 Section 1-1: 97 | 30 | 390 | 30 | 300 | 30 | 123
+
+      for (let i = 0; i <= bays; i++) {
+        addChsRailingPost(group, startX + i * baySpan, i > 0, i < bays, primaryMat, mats, {
+          heightMm: 1000,
+          capType: 'dome',
+          bracketYs,
+          bracketMat: primaryMat,
+          useH2286Hinge: true,
+          wallLabel: 'Ø80×3.2 G.M.S. C.H.S. Post (H2293/H2294)',
+        });
+      }
+
+      const barThick = 10;
+      const barDepthZ = 20;
+      // Flat rolled 20×10 ring per H 2293 CAD: Ø100 OD (R50), Ø80 ID (R40), 20mm Z depth
+      const ringShape = new THREE.Shape();
+      ringShape.absarc(0, 0, mm(50), 0, Math.PI * 2, false);
+      const ringHole = new THREE.Path();
+      ringHole.absarc(0, 0, mm(40), 0, Math.PI * 2, true);
+      ringShape.holes.push(ringHole);
+      const ringGeo = new THREE.ExtrudeGeometry(ringShape, {
+        depth: mm(20),
+        bevelEnabled: false,
+        curveSegments: 36,
+      });
+      ringGeo.translate(0, 0, -mm(10));
+
+      // Ring-bearing vertical bars k=2, 5, 9, 12 split tangentially around lower yellow rings at y=765mm (715..815mm)
+      const ringVertKs = new Set([2, 5, 9, 12]);
+      const fullTopVertKs = new Set([1, 13]);
+      // Ring centers from left post center (0..1730mm): 4 lower rings @ y=765 + 1 top center ring @ y=930
+      const lowerRingOffsetsX = [315, 645, 1085, 1415];
+
+      for (let b = 0; b < bays; b++) {
+        const bayLeft = startX + b * baySpan;
+        const cx = mm(bayLeft + baySpan / 2);
+
+        // Top bay 40×20 flat bar lying flatwise (20H×40Z) at y=980..1000mm with 3mm clearance to each Ø80 post face
+        createBoxMm(group, baySpan - 80 - 6, 20, 40, primaryMat, {
+          x: cx,
+          y: mm(990),
+          name: 'top_flat_rail',
+          label: '40×20 Top Flat Rail (flatwise 20H×40Z · 3mm clr to post)',
+        });
+
+        // Bottom panel 40×20 flat bar lying flatwise (20H×40Z) at y=90..110mm
+        createBoxMm(group, panelOuterLen, 20, 40, primaryMat, {
+          x: cx,
+          y: mm(100),
+          name: 'bot_rail',
+          label: '40×20 Bottom Flat Rail (flatwise 20H×40Z · 90–110mm)',
+        });
+
+        // Side 20×40 vertical stiles (90..980mm) per H 2293 & H 2294 Section 3-3
+        for (const s of [-1, 1]) {
+          createBoxMm(group, 20, 890, 40, primaryMat, {
+            x: cx + s * mm(panelOuterLen / 2 - 10),
+            y: mm(535),
+            name: 'panel_stile',
+            label: '20×40 Side Stile Flat (H2294 · 90–980mm)',
+          });
+        }
+
+        // Full-span 20×10 upper frieze bar (10H×20Z) at y=870..880mm across inner span (1530mm)
+        createBoxMm(group, innerSpan, barThick, barDepthZ, primaryMat, {
+          x: cx,
+          y: mm(875),
+          name: 'horiz_rail',
+          label: '20×10 Upper Horizontal Flat Bar (870–880mm)',
+        });
+
+        // 13 internal 20×10 vertical bars at 110mm c/c
+        for (let k = 1; k <= 13; k++) {
+          const xMm = bayLeft + 100 + 110 * k - 5;
+          if (ringVertKs.has(k)) {
+            // Lower segment 110..715mm and upper segment 815..870mm meeting the ring OD tangentially
+            createBoxMm(group, barThick, 605, barDepthZ, primaryMat, {
+              x: mm(xMm),
+              y: mm(412.5),
+              name: 'wing_vert_bar',
+              label: '20×10 Vertical Bar Lower (110–715mm)',
+            });
+            createBoxMm(group, barThick, 55, barDepthZ, primaryMat, {
+              x: mm(xMm),
+              y: mm(842.5),
+              name: 'wing_vert_bar',
+              label: '20×10 Vertical Bar Upper (815–870mm)',
+            });
+          } else {
+            const yTop = fullTopVertKs.has(k) ? 980 : 870;
+            const hMm = yTop - 110;
+            createBoxMm(group, barThick, hMm, barDepthZ, primaryMat, {
+              x: mm(xMm),
+              y: mm(110 + hMm / 2),
+              name: 'wing_vert_bar',
+              label: `20×10 Vertical Bar (110–${yTop}mm)`,
+            });
+          }
+        }
+
+        // 4 lower RAL 1018 Yellow flat rings at y=765mm + twin 55mm horizontal connector stubs at y=760..770mm
+        for (const ox of lowerRingOffsetsX) {
+          addMesh(group, ringGeo, ringMat, {
+            x: mm(bayLeft + ox),
+            y: mm(765),
+            name: 'ornamental_ring',
+            label: 'Yellow Flat Circular Ring (RAL 1018 · H2293)',
+            dimsMm: 'Ø100 OD × Ø80 ID × 20mm thk',
+          });
+          for (const s of [-1, 1]) {
+            createBoxMm(group, 55, barThick, barDepthZ, primaryMat, {
+              x: mm(bayLeft + ox + s * 77.5),
+              y: mm(765),
+              name: 'ring_horiz_stub',
+              label: '20×10 Ring Connector Stub (55mm · y=760–770mm)',
+            });
+          }
+        }
+
+        // 1 center upper frieze RAL 1018 Yellow flat ring at (865, 930mm), tangent to y=880 & y=980 rails
+        addMesh(group, ringGeo, ringMat, {
+          x: mm(bayLeft + 865),
+          y: mm(930),
+          name: 'ornamental_ring_top',
+          label: 'Upper Center Yellow Flat Ring (RAL 1018 · H2293)',
+          dimsMm: 'Ø100 OD × Ø80 ID × 20mm thk',
+        });
+      }
+
+      return {
+        group,
+        dimensionsMm: { length: totalL + 80, width: 80, height: 1000 },
+        summary: `${bays} × 1730mm bay(s) · Type 11 (RAL 9017 Black + 5 × RAL 1018 Yellow rings/bay · H 2293/2294)`,
       };
     },
   },
@@ -1510,12 +1451,12 @@ export const RAILING_MODELS = [
     title: 'Type 12 Railing & End Panel',
     category: 'Pedestrian & Control Railings',
     pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2295.pdf',
-    description: 'High-visibility architectural pedestrian railing with Ø35×3mm stainless steel handrail, RAL 9017 black twin-flange posts, and staggered RAL 1036 gold/yellow Ø25 & black Ø16 bars.',
+    description: 'Architectural control railing (H 2295 / H 2296) with Ø35×3mm mill-finish S.S. top handrail, RAL 9017 black twin-flange 80×20 GMS posts, 40×15 perimeter frames, and full-height Ø16 black vertical bars wearing staggered 200/300mm Ø25 RAL 1036 gold/yellow sleeves.',
     specs: {
-      steel: 'GMS Flats (80×20, 50×20, 40×15), Ø25 & Ø16 Rounds, Ø35×3 SS Rail',
+      steel: 'GMS Flats (80×20, 50×20, 40×15), Ø16 Rounds w/ Ø25 Sleeves, Ø35×3 SS Rail',
       concrete: 'Grade 20/20 (350×350×450mm footing, 250×250×10 plate)',
       finish: 'HDG + Powdercoat RAL 9017 Black & RAL 1036 Gold/Yellow; SS Mill Finish',
-      notes: '1100mm above ground; 1620mm standard panel (H2295) + optional 990mm staggered horizontal End Panel (H2296).',
+      notes: '1100mm height; 1620mm standard panel (H2295: 10 × Ø16 bars @ 110mm clr, dual-wave 5-high/5-low Ø25 sleeves) + optional 990mm End Panel (H2296: 5 × Ø16 bars @ 110mm clr, 5-high Ø25 sleeves).',
     },
     params: [
       { key: 'bays', label: 'Standard Panels (1620mm)', type: 'range', min: 1, max: 3, step: 1, default: 2, unit: 'panels' },
@@ -1531,32 +1472,258 @@ export const RAILING_MODELS = [
       const totalL = panelLens.reduce((a, b) => a + b, 0);
       const startX = -totalL / 2;
 
-      // Twin-flange GMS Posts per H2295 Section A-A & B-B (20+100+20 wide × 80 deep, 350×350×450 footing)
+      // Circular-hole post-top plate per H 2295 Elevation & Section B-B:
+      //   100W × 110H × 5mm thk plate inside twin-flange window (y=970..1080mm) with Ø85mm circular through-hole centered at y=1017.4mm
+      const postHolePlateShape = new THREE.Shape();
+      postHolePlateShape.moveTo(mm(-50), mm(970));
+      postHolePlateShape.lineTo(mm(50), mm(970));
+      postHolePlateShape.lineTo(mm(50), mm(1080));
+      postHolePlateShape.lineTo(mm(-50), mm(1080));
+      postHolePlateShape.closePath();
+      const postTopHole = new THREE.Path();
+      postTopHole.absarc(0, mm(1017.4), mm(42.5), 0, Math.PI * 2, true);
+      postHolePlateShape.holes.push(postTopHole);
+      const postHolePlateGeo = new THREE.ExtrudeGeometry(postHolePlateShape, {
+        depth: mm(5),
+        bevelEnabled: false,
+        curveSegments: 36,
+      });
+      postHolePlateGeo.translate(0, 0, -mm(2.5));
+
+      // Twin-flange GMS Posts per H 2295 Section A-A & B-B:
+      //   Two 80×20 vertical flats (20X × 80Z) at x=±60mm (±50..±70), rising from -390mm (plate top) to 1100mm (1490mm tall)
+      //   Top head has 50×20 bottom tie (950–970), 5mm Ø85-hole plate (970–1080), 80×20 top tie (1080–1100), and 150×90 crowned cap
       let curX = startX;
       for (let i = 0; i <= panelLens.length; i++) {
         const px = mm(curX);
         for (const s of [-1, 1]) {
-          createBoxMm(group, 20, 1480, 40, mats.paintedBlack, {
+          createBoxMm(group, 20, 1490, 80, mats.paintedBlack, {
             x: px + mm(s * 60),
-            y: mm((1080 - 400) / 2),
+            y: mm((-390 + 1100) / 2),
             name: 'post_flange',
-            label: '50×20 GMS Twin Post Flange',
+            label: '80×20 GMS Twin Post Flange (H2295)',
           });
         }
-        for (const wy of [-300, 120, 530, 950]) {
+        // Lower & mid 80×20 tie stiffeners
+        for (const wy of [-320, 120, 545]) {
           createBoxMm(group, 100, 20, 80, mats.paintedBlack, {
             x: px,
             y: mm(wy),
             name: 'post_tie_plate',
-            label: '80×20 GMS Post Stiffener Tie Plate',
+            label: '80×20 GMS Post Tie Plate',
           });
+        }
+        // Post top window framing bars (H 2295 Section B-B): 50×20 bottom (950–970) & 80×20 top (1080–1100)
+        createBoxMm(group, 100, 20, 50, mats.paintedBlack, {
+          x: px,
+          y: mm(960),
+          name: 'post_head_bot_tie',
+          label: '50×20 GMS Post Head Lower Tie (950–970mm)',
+        });
+        createBoxMm(group, 100, 20, 80, mats.paintedBlack, {
+          x: px,
+          y: mm(1090),
+          name: 'post_head_top_tie',
+          label: '80×20 GMS Post Head Upper Tie (1080–1100mm)',
+        });
+        // 5mm steel plate with Ø85mm circular through-hole
+        addMesh(group, postHolePlateGeo, mats.paintedBlack, {
+          x: px,
+          y: 0,
+          name: 'post_top_hole_plate',
+          label: '5mm Post Head Plate w/ Ø85mm Circular Hole (H2295)',
+          dimsMm: '100 × 110 × 5 mm · Ø85 mm hole at y=1017 mm',
+        });
+        // Crowned post top cap (150W × 90Z lip + pitched ridge peaking at ~1110mm)
+        const capShape = new THREE.Shape();
+        capShape.moveTo(mm(-75), mm(1100));
+        capShape.lineTo(mm(75), mm(1100));
+        capShape.lineTo(mm(75), mm(1105));
+        capShape.lineTo(0, mm(1110));
+        capShape.lineTo(mm(-75), mm(1105));
+        capShape.closePath();
+        const capGeo = new THREE.ExtrudeGeometry(capShape, { depth: mm(90), bevelEnabled: false });
+        capGeo.translate(0, 0, -mm(45));
+        addMesh(group, capGeo, mats.paintedBlack, {
+          x: px,
+          y: 0,
+          name: 'post_top_cap',
+          label: '150×90 Crowned Post Top Cap (H2295)',
+        });
+        // Panel side mounting lugs (40×40×15) connecting post outer face (±70) to panel side stile (±110)
+        if (i > 0) {
+          for (const ly of [120, 545, 970]) {
+            createBoxMm(group, 40, 40, 15, mats.paintedBlack, {
+              x: px - mm(90),
+              y: mm(ly),
+              name: 'panel_mount_lug',
+              label: '40×40×15 Panel-to-Post Lug',
+            });
+          }
+        }
+        if (i < panelLens.length) {
+          for (const ly of [120, 545, 970]) {
+            createBoxMm(group, 40, 40, 15, mats.paintedBlack, {
+              x: px + mm(90),
+              y: mm(ly),
+              name: 'panel_mount_lug',
+              label: '40×40×15 Panel-to-Post Lug',
+            });
+          }
         }
         createConcreteFootingMm(group, 350, 350, 450, { w: 250, h: 10, d: 250, yOffsetFromBottom: 50 }, mats, { x: px, z: 0 });
         if (i < panelLens.length) curX += panelLens[i];
       }
 
-      // Continuous Ø35×3 S.S. Top Handrail (y = 1100 top) + neck posts at post centers
-      createCylMm(group, 17.5, 17.5, totalL + 160, mats.stainlessSteel, {
+      // Coaxial Ø25 RAL 1036 Gold/Yellow sleeve bands [bottomY, topY] above G.L. (exact H 2295 / H 2296 CAD vectors)
+      // Bars 1..5 measured down from top rail y=950mm (gaps 150, 170, 40, 170, 240; lengths 300, 200, 300, 300, 200)
+      const highWaveSleeves = [
+        [500, 800], // k=1: top gap 150, len 300
+        [580, 780], // k=2: top gap 170, len 200
+        [610, 910], // k=3: top gap  40, len 300
+        [480, 780], // k=4: top gap 170, len 300
+        [510, 710], // k=5: top gap 240, len 200
+      ];
+      // Bars 6..10 measured up from bottom rail y=115mm (gaps 150, 170, 40, 170, 270; lengths 300, 200, 300, 300, 200)
+      const lowWaveSleeves = [
+        [265, 565], // k=6:  bot gap 150, len 300
+        [285, 485], // k=7:  bot gap 170, len 200
+        [155, 455], // k=8:  bot gap  40, len 300
+        [285, 585], // k=9:  bot gap 170, len 300
+        [385, 585], // k=10: bot gap 270, len 200
+      ];
+
+      // Build panels: H 2295 standard 1620mm panels + optional H 2296 990mm end panel
+      curX = startX;
+      for (let i = 0; i < panelLens.length; i++) {
+        const len = panelLens[i];
+        const isEndPanel = hasEnd && i === panelLens.length - 1;
+        // Clear inner span between 40×15 vertical side stiles (stiles sit at 110..125 from each post CL)
+        const innerLen = len - 250; // 1370mm (11×110 + 10×16) for H2295; 740mm (6×110 + 5×16) for H2296
+        const cx = mm(curX + len / 2);
+
+        // Per-panel Ø35×3 S.S. Top Handrail (y = 1065–1100mm, center = 1082.5mm) — stops at the 40×15 side stiles, does NOT extend into posts
+        createCylMm(group, 17.5, 17.5, innerLen, mats.stainlessSteel, {
+          x: cx,
+          y: mm(1100 - 17.5),
+          rz: Math.PI / 2,
+          name: 'ss_handrail',
+          label: 'Ø35×3 S.S. Top Handrail (Panel Span Only · H2295)',
+          materialName: 'Stainless Steel Hollow Section (Mill Finish)',
+        }, 20);
+
+        // Panel perimeter 40×15 flats (Section C-C):
+        //   Bottom flat: y = 100..115mm (15H × 40Z)
+        //   Upper flat:  y = 950..965mm (15H × 40Z)
+        createBoxMm(group, len - 220, 15, 40, mats.paintedBlack, {
+          x: cx,
+          y: mm(107.5),
+          name: 'type12_bot_flat',
+          label: '40×15 Bottom Panel Flat (100–115mm)',
+        });
+        createBoxMm(group, len - 220, 15, 40, mats.paintedBlack, {
+          x: cx,
+          y: mm(957.5),
+          name: 'type12_top_flat',
+          label: '40×15 Upper Panel Flat (950–965mm)',
+        });
+
+        // Side vertical 40×15 stiles (15X × 40Z) spanning 100..1100mm (H=1000mm) at ±(len/2 - 117.5)
+        for (const s of [-1, 1]) {
+          createBoxMm(group, 15, 1000, 40, mats.paintedBlack, {
+            x: cx + s * mm(len / 2 - 117.5),
+            y: mm(600),
+            name: 'type12_side_stile',
+            label: '40×15 Panel Side Stile (100–1100mm)',
+          });
+        }
+
+        const sleeves = isEndPanel ? highWaveSleeves : [...highWaveSleeves, ...lowWaveSleeves];
+        const innerLeft = curX + 125;
+
+        sleeves.forEach(([yBot, yTop], idx) => {
+          // 110mm clear spacing + 16mm bar diameter = 126mm c/c; first bar center = innerLeft + 110 + 8 = innerLeft + 118
+          const bx = mm(innerLeft + 118 + idx * 126);
+
+          // Continuous Ø16mm Black GMS vertical bar spanning inner height (115..950mm = 835mm)
+          createCylMm(group, 8, 8, 835, mats.paintedBlack, {
+            x: bx,
+            y: mm((115 + 950) / 2),
+            name: 'black_round_16',
+            label: 'Ø16mm GMS Vertical Bar (RAL 9017 Black)',
+          }, 12);
+
+          // Coaxial Ø25mm RAL 1036 Gold/Yellow sleeve per DETAIL 'X' & SECTION D-D
+          const sleeveLen = yTop - yBot;
+          createCylMm(group, 12.5, 12.5, sleeveLen, mats.paintedYellow, {
+            x: bx,
+            y: mm((yBot + yTop) / 2),
+            name: 'gold_sleeve_25',
+            label: `Ø25mm GMS Sleeve (RAL 1036 · ${sleeveLen}mm)`,
+            dimsMm: `Ø25 OD × ${sleeveLen} mm (y=${yBot}–${yTop}mm)`,
+          }, 16);
+        });
+
+        curX += len;
+      }
+
+      return {
+        group,
+        dimensionsMm: { length: totalL + 150, width: 80, height: 1100 },
+        summary: `${bays}×1620mm${hasEnd ? ' + 1×990mm end' : ''} · Ø35 SS handrail + Ø16/Ø25 staggered sleeves (H 2295/2296)`,
+      };
+    },
+  },
+
+  {
+    id: 'h2297',
+    drawingNo: 'H 2297',
+    title: 'Type 13 Railing (High Visibility Panel)',
+    category: 'Pedestrian & Control Railings',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2297.pdf',
+    description: 'High-visibility staggered pedestrian railing with 35mm Ø stainless steel top handrail, RAL 9017 black posts, and RAL 1036 powder-coated horizontal rails.',
+    specs: {
+      steel: 'GMS Flats (80×20, 50×20, 40×15) + Ø35×3 S.S. Top Rail',
+      concrete: 'Grade 20/20 (350×350×450mm footing)',
+      finish: 'Hot-dip galvanized + Powdercoat RAL 9017 / RAL 1036; S.S. Mill Finish',
+      notes: '1100mm above ground; 1500mm intermediate panel + optional 600mm end panel.',
+    },
+    params: [
+      { key: 'bays', label: 'Intermediate Panels (1500mm)', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'panels' },
+      { key: 'includeEndPanel', label: 'Include 600mm End Panel', type: 'toggle', default: true },
+      { key: 'railColor', label: 'Horizontal Rail Colour', type: 'select', options: [{ value: 'yellow', label: 'RAL 1036 Gold/Yellow (Standard)' }, { value: 'black', label: 'RAL 9017 Black' }], default: 'yellow' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const bays = Number(params.bays);
+      const hasEnd = Boolean(params.includeEndPanel);
+      const panelLens = Array(bays).fill(1500);
+      if (hasEnd) panelLens.push(600);
+
+      const totalL = panelLens.reduce((a, b) => a + b, 0);
+      const startX = -totalL / 2;
+      const railMat = params.railColor === 'yellow' ? mats.paintedYellow : mats.paintedBlack;
+
+      let curX = startX;
+      for (let i = 0; i <= panelLens.length; i++) {
+        const px = mm(curX);
+        createBoxMm(group, 20, 1450, 80, mats.paintedBlack, {
+          x: px,
+          y: mm((1100 - 350) / 2),
+          name: 'post_80x20',
+          label: '80×20 GMS Outer Post',
+        });
+        createBoxMm(group, 50, 1450, 20, mats.paintedBlack, {
+          x: px,
+          y: mm((1100 - 350) / 2),
+          name: 'post_50x20',
+          label: '50×20 GMS Web Post',
+        });
+        createConcreteFootingMm(group, 350, 350, 450, { w: 250, h: 10, d: 250, yOffsetFromBottom: 50 }, mats, { x: px, z: 0 });
+        if (i < panelLens.length) curX += panelLens[i];
+      }
+
+      createCylMm(group, 17.5, 17.5, totalL + 80, mats.stainlessSteel, {
         x: 0,
         y: mm(1100 - 17.5),
         rz: Math.PI / 2,
@@ -1566,82 +1733,39 @@ export const RAILING_MODELS = [
       }, 20);
 
       curX = startX;
-      for (let i = 0; i <= panelLens.length; i++) {
-        createBoxMm(group, 40, 130, 25, mats.stainlessSteel, {
-          x: mm(curX),
-          y: mm(1020),
-          name: 'ss_post_neck',
-          label: 'S.S. Handrail Support Neck',
-        });
-        if (i < panelLens.length) curX += panelLens[i];
-      }
-
-      // Build panels: H2295 standard 1620mm panels + optional H2296 990mm end panel
-      curX = startX;
       for (let i = 0; i < panelLens.length; i++) {
         const len = panelLens[i];
-        const isEndPanel = hasEnd && i === panelLens.length - 1;
-        const innerLen = len - 140; // clear between ±70mm twin post outer faces
+        const innerL = len - 150;
         const cx = mm(curX + len / 2);
 
-        // Twin lower 40x15 horizontal flats (y=120, y=180) + upper 40x15 flat (y=950)
-        for (const [ry, lbl] of [[120, '40×15 Bottom Outer Flat'], [180, '40×15 Lower Twin Flat'], [950, '40×15 Upper Panel Flat']]) {
-          createBoxMm(group, innerLen, 40, 15, mats.paintedBlack, { x: cx, y: mm(ry), name: 'type12_horiz_flat', label: lbl });
+        for (const ry of [107.5, 392.5, 672.5, 957.5]) {
+          createBoxMm(group, innerL + 60, 15, 40, railMat, {
+            x: cx,
+            y: mm(ry),
+            name: 'horiz_rail',
+            label: '40×15 GMS Horizontal Rail',
+          });
         }
 
-        if (!isEndPanel) {
-          // H2295 Standard 1620mm Bay: staggered vertical Ø25 Yellow & Ø16 Black rounds
-          const nCols = 9;
-          const step = innerLen / (nCols + 1);
-          const goldCols = new Set([2, 5, 8]);
-          for (let k = 1; k <= nCols; k++) {
-            const bx = cx - mm(innerLen / 2) + mm(k * step);
-            if (goldCols.has(k)) {
-              createCylMm(group, 12.5, 12.5, 850, mats.paintedYellow, {
-                x: bx,
-                y: mm(535),
-                name: 'gold_round_25',
-                label: '25mm Ø GMS Bar (RAL 1036 Yellow)',
-              }, 14);
-            } else {
-              const splitLower = k % 2 === 1;
-              if (splitLower) {
-                createCylMm(group, 8, 8, 600, mats.paintedBlack, {
-                  x: bx,
-                  y: mm(640),
-                  name: 'black_round_16',
-                  label: '16mm Ø GMS Bar (RAL 9017 Black)',
-                }, 12);
-              } else {
-                createCylMm(group, 8, 8, 830, mats.paintedBlack, {
-                  x: bx,
-                  y: mm(535),
-                  name: 'black_round_16_full',
-                  label: '16mm Ø Full GMS Bar (RAL 9017 Black)',
-                }, 12);
-              }
-            }
-          }
-          // Mid horizontal 40x15 partial tie bars at y=340 & y=710 (staggered architectural accents)
-          createBoxMm(group, innerLen * 0.68, 40, 15, mats.paintedBlack, { x: cx - mm(innerLen * 0.16), y: mm(340), name: 'stagger_tie_low', label: '40×15 Staggered Tie Flat' });
-          createBoxMm(group, innerLen * 0.68, 40, 15, mats.paintedBlack, { x: cx + mm(innerLen * 0.16), y: mm(710), name: 'stagger_tie_high', label: '40×15 Staggered Tie Flat' });
-        } else {
-          // H2296 End Panel (990mm): center 40x15 vertical divider + horizontal staggered Ø25 Gold / Ø16 Black bars
-          createBoxMm(group, 15, 850, 40, mats.paintedBlack, { x: cx, y: mm(535), name: 'end_mid_stile', label: '40×15 End Panel Vertical Stile' });
-          for (const kx of [-0.32, -0.16]) {
-            createCylMm(group, 12.5, 12.5, 850, mats.paintedYellow, { x: cx + mm(innerLen * kx), y: mm(535), name: 'end_vert_gold', label: '25mm Ø GMS Bar (RAL 1036)' }, 14);
-          }
-          const hLevels = [280, 390, 500, 610, 720, 830];
-          hLevels.forEach((hy, idx) => {
-            const isGold = idx % 2 === 0;
-            createCylMm(group, isGold ? 12.5 : 8, isGold ? 12.5 : 8, innerLen / 2, isGold ? mats.paintedYellow : mats.paintedBlack, {
-              x: cx + mm(innerLen / 4),
-              y: mm(hy),
-              rz: Math.PI / 2,
-              name: isGold ? 'end_horiz_gold' : 'end_horiz_black',
-              label: isGold ? '25mm Ø Horizontal Bar (RAL 1036)' : '16mm Ø Horizontal Bar (RAL 9017)',
-            }, 12);
+        for (const s of [-1, 1]) {
+          createBoxMm(group, 15, 865, 40, railMat, {
+            x: cx + s * mm(innerL / 2 + 22),
+            y: mm(532.5),
+            name: 'panel_stile',
+            label: '40×15 Panel End Stile',
           });
+        }
+
+        const nBars = Math.max(3, Math.floor(innerL / 135));
+        const step = innerL / (nBars + 1);
+        for (let k = 1; k <= nBars; k++) {
+          const bx = cx - mm(innerL / 2) + mm(k * step);
+          createCylMm(group, 12.5, 12.5, 850, mats.galvanizedSteel, {
+            x: bx,
+            y: mm(532.5),
+            name: 'hv_bar',
+            label: '25mm Ø Vertical Infill Bar',
+          }, 12);
         }
 
         curX += len;
@@ -1649,8 +1773,8 @@ export const RAILING_MODELS = [
 
       return {
         group,
-        dimensionsMm: { length: totalL + 150, width: 80, height: 1100 },
-        summary: `${bays}×1620mm${hasEnd ? ' + 1×990mm end' : ''} · Ø35 SS top rail + RAL 1036/9017 staggered rounds`,
+        dimensionsMm: { length: totalL + 90, width: 90, height: 1100 },
+        summary: `${bays}×1500mm${hasEnd ? ' + 1×600mm end' : ''} · Ø35 SS handrail + RAL ${params.railColor === 'yellow' ? '1036' : '9017'}`,
       };
     },
   },
@@ -1661,38 +1785,48 @@ export const RAILING_MODELS = [
     title: 'Type 14 Railing — For Guidance Purpose',
     category: 'Pedestrian & Control Railings',
     pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2310.pdf',
-    description: 'Cycle-track pedestrian guidance railing built from Ø76.1mm (DN 70) hot-dip galvanized J-bent tubes (1000mm high, R126 bends, 190mm drop beaks) paired with 654mm dome-capped intermediate bollards on a continuous concrete strip footing.',
+    description: 'Cycle-track pedestrian guidance railing (H 2310) built from Ø76.1mm (DN 70) hot-dip galvanized J-bent tubes (1000mm high, R126 outer / R50 inner bends, 190mm drop beaks) paired with two dome-capped short posts per 798mm module (580mm directly under each beak + 654mm intermediate) on a continuous 300×300 strip footing.',
     specs: {
       steel: 'Grade S275 DN 70 G.I. Tube (Ø76.1×3mm), 50R M.S. Caps',
       concrete: 'Grade 20/20 (300×300 continuous strip footing + 798×150×5 plate)',
       finish: 'Hot-dip galvanized to GS Section 18 (Ground smooth)',
-      notes: '1000mm tall L-rails (190mm beak, 110mm clear gap) pointing with adjacent cycle traffic + 654mm dome-capped short posts.',
+      notes: 'Per 798mm module: 76 (H=580 under beak) | 230 | 76 (H=654) | 230 | 76 (H=1000 tall leg) | 110 clr; 190mm beak (230mm clr to 580mm post), 270mm clr above 654mm post; 798×150×5 plate centered on 654mm post at -200mm.',
     },
     params: [
       { key: 'bays', label: 'Number of Modules (798mm)', type: 'range', min: 2, max: 5, step: 1, default: 3, unit: 'modules' },
-      { key: 'trafficDir', label: 'Cycle Traffic Direction', type: 'select', options: [{ value: 'right', label: 'Left → Right' }, { value: 'left', label: 'Right → Left' }], default: 'right' },
+      { key: 'trafficDir', label: 'Cycle Traffic Direction', type: 'select', options: [{ value: 'right', label: 'Left → Right' }, { value: 'left', label: 'Right → Left (H 2310 Elevation)' }], default: 'right' },
       { key: 'footpathType', label: 'Footpath Paving Allowance', type: 'select', options: [{ value: 0, label: 'Concrete Footpath (0 mm)' }, { value: -90, label: 'Block-Paved (-90 mm Footing)' }], default: 0 },
     ],
     build(params, mats) {
       const group = new THREE.Group();
       const mat = mats.galvanizedSteel;
       const bays = Number(params.bays);
-      const dir = params.trafficDir === 'left' ? -1 : 1;
-      const pitch = 798;
-      const totalRailL = bays * pitch;
-      const footingLen = totalRailL + 300;
-      const footOffsetMm = Number(params.footpathType || 0);
-      const footTopY = mm(footOffsetMm);
-      const tubeR = 38.05; // DN 70 = 76.1mm OD
-      const bendR = 88; // Outer R126 - 38mm = 88mm centerline bend radius
+      const dir = params.trafficDir === 'left' ? -1 : 1; // dir=-1 matches H 2310 drawing (beak points left)
+      const pitch = 798; // 110 + 76 + 230 + 76 + 230 + 76 = 798mm
+      const tubeOD = 76; // nominal DN 70 (76.1mm OD drawn as 76 in H 2310 chain dims)
+      const tubeR = 38.05; // actual Ø76.1mm / 2
+      const bendR = 88; // Outer R126 - 38mm = 88mm centerline bend radius (inner R50)
       const capRadius = 50;
       const capCosOff = Math.sqrt(capRadius * capRadius - tubeR * tubeR); // ~32.44mm
       const domeH = capRadius - capCosOff; // ~17.56mm dome protrusion
-      const legBotMm = footOffsetMm - 200;
+      const footOffsetMm = Number(params.footpathType || 0);
+      const footTopY = mm(footOffsetMm);
+      const plateBotMm = footOffsetMm - 200;
+      const plateTopMm = plateBotMm + 5; // 5mm thk strip plate resting at -200mm below G.L.
       const topCenterY = 1000 - tubeR; // 961.95mm
-      const beakTipY = 810 + domeH; // 827.56mm rim so downward 50R cap apex sits at 810mm (190mm total drop)
+      const beakTipY = 810 + domeH; // 827.56mm rim so downward 50R cap apex sits at 810mm (190mm drop)
 
-      // Continuous 300x300 Grade 20/20 concrete strip footing (3mm below surface to prevent z-fighting)
+      // Module array centered horizontally around x = 0 based on outer post faces
+      // Within each 798mm module (local s = 0..798 along -dir from tall leg outer edge toward beak):
+      //   Tall leg outer edge = 0, center = 38
+      //   Short post #2 (H=654) center = 76 + 230 + 38 = 344
+      //   Short post #1 (H=580, under beak) center = 76 + 230 + 76 + 230 + 38 = 650 (outer face = 688)
+      //   Clear gap to next module tall leg = 110mm (688..798)
+      // Base plate (798×150×5) extends 55mm past tall leg & short post #1 outer faces => centered on short post #2 (s=344)
+      const steelSpanMm = (bays - 1) * pitch + 688; // outer post face to outer post face
+      const footingLen = steelSpanMm + 300; // 150mm concrete margin at each end per H 2310
+
+      // Continuous 300×300 Grade 20/20 concrete strip footing (3mm below surface to prevent z-fighting)
       const footMesh = createBoxMm(group, footingLen, 297, 300, mats.concreteFooting, {
         x: 0,
         y: footTopY - mm(151.5),
@@ -1705,69 +1839,79 @@ export const RAILING_MODELS = [
       footMesh.receiveShadow = false;
       footMesh.renderOrder = 2;
 
-      const startX = -((bays - 1) * pitch) / 2 - (dir === 1 ? pitch * 0.35 : -pitch * 0.35);
+      // For dir = +1 (Left -> Right): tall leg is at module left edge, beak & 580 post point right (+x)
+      // For dir = -1 (Right -> Left, H 2310 drawing): tall leg is at module right edge, beak & 580 post point left (-x)
+      const outerStartX = -dir * (steelSpanMm / 2);
 
       for (let i = 0; i < bays; i++) {
-        const xLeg = startX + i * dir * pitch;
-        const xBeak = xLeg + dir * (pitch - 76.1 - 110); // 110mm clear gap before next tall leg
+        const modStart = outerStartX + dir * i * pitch;
+        const xTall = modStart + dir * (tubeOD / 2); // 38mm from outer face
+        const xShort654 = modStart + dir * 344; // 76 + 230 + 38
+        const xShort580 = modStart + dir * 650; // 76 + 230 + 76 + 230 + 38 (aligned directly under beak)
 
-        // Base strip M.S. plate (798 × 150 × 5) embedded 200mm below G.L.
-        createBoxMm(group, pitch - 10, 5, 150, mat, {
-          x: mm((xLeg + xLeg + dir * pitch) / 2 - dir * (pitch / 2) + dir * 240),
-          y: footTopY - mm(200),
+        // Base strip M.S. plate (798 × 150 × 5) centered directly on middle 654mm short post (55mm overhang both ends)
+        createBoxMm(group, pitch, 5, 150, mat, {
+          x: mm(xShort654),
+          y: mm(plateBotMm + 2.5),
           isFooting: true,
           name: 'strip_ms_plate',
-          label: '798×150×5 Mild Steel Strip Plate',
+          label: '798×150×5 Mild Steel Strip Plate (at -200mm)',
         });
 
-        // J-bent DN 70 L-post rail
+        // J-bent DN 70 guidance rail (R126 outer / R50 inner, 190mm beak drop above 580mm short post)
         const railPath = makeRoundedBentTubePath(
           [
-            [xLeg, legBotMm, 0],
-            [xLeg, topCenterY, 0],
-            [xBeak, topCenterY, 0],
-            [xBeak, beakTipY, 0],
+            [xTall, plateTopMm, 0],
+            [xTall, topCenterY, 0],
+            [xShort580, topCenterY, 0],
+            [xShort580, beakTipY, 0],
           ],
           bendR
         );
         const railGeo = new THREE.TubeGeometry(railPath, 180, mm(tubeR), 18, false);
         addMesh(group, railGeo, mat, {
           name: `guidance_j_rail_${i}`,
-          label: 'DN 70 J-Bent Guidance Rail (R126)',
+          label: 'DN 70 J-Bent Guidance Rail (R126 / R50)',
           dimsMm: `Ø76.1 × 3 mm · H 1000 mm, Beak 190 mm`,
         });
 
-        // Welded 50R cap seated flush on hanging beak tip (inverted via rx=PI: rim sits 2*capCosOff below opts.y)
+        // Welded 50R cap seated flush on hanging beak tip (apex at 810mm, 230mm clear above 580mm post)
         createDomeCapMm(group, capRadius, tubeR, mat, {
-          x: mm(xBeak),
+          x: mm(xShort580),
           y: mm(beakTipY + 2 * capCosOff),
           rx: Math.PI,
-          name: 'beak_cap',
-          label: '50R Welded End Cap',
+          name: `beak_cap_${i}`,
+          label: '50R Welded End Cap (apex at 810mm)',
         });
 
-        // Short intermediate 654mm dome-capped bollard post (shaft flush to dome rim)
-        const xShort = xLeg + dir * 306;
-        const shortShaftTop = 654 - domeH;
-        createCylMm(group, tubeR, tubeR, shortShaftTop - legBotMm, mat, {
-          x: mm(xShort),
-          y: mm((shortShaftTop + legBotMm) / 2),
-          name: `guidance_short_post_${i}`,
-          label: 'DN 70 Short Guidance Post (654mm)',
-          dimsMm: `Ø76.1 × 3 mm · 654 mm above G.L.`,
-        }, 18);
-        createDomeCapMm(group, capRadius, tubeR, mat, {
-          x: mm(xShort),
-          y: mm(shortShaftTop),
-          name: `short_post_dome_${i}`,
-          label: '50R Dome-Shape Mild Steel Cap',
-        });
+        // Two dome-capped DN 70 short posts per 798mm module per H 2310:
+        //   1. 654mm middle short post (270mm clear below underside of top rail at 924mm)
+        //   2. 580mm short post directly beneath hanging beak (230mm clear below beak apex at 810mm)
+        for (const [xPost, topH, name, lbl] of [
+          [xShort654, 654, `guidance_short_post_654_${i}`, 'DN 70 Short Guidance Post (654mm)'],
+          [xShort580, 580, `guidance_short_post_580_${i}`, 'DN 70 Short Guidance Post (580mm under beak)'],
+        ]) {
+          const shaftTop = topH - domeH;
+          createCylMm(group, tubeR, tubeR, shaftTop - plateTopMm, mat, {
+            x: mm(xPost),
+            y: mm((shaftTop + plateTopMm) / 2),
+            name,
+            label: lbl,
+            dimsMm: `Ø76.1 × 3 mm · ${topH} mm above G.L.`,
+          }, 18);
+          createDomeCapMm(group, capRadius, tubeR, mat, {
+            x: mm(xPost),
+            y: mm(shaftTop),
+            name: `${name}_dome`,
+            label: '50R Dome-Shape Mild Steel Cap',
+          });
+        }
       }
 
       return {
         group,
         dimensionsMm: { length: footingLen, width: 300, height: 1000 },
-        summary: `${bays} × 798mm module(s) · DN 70 J-rails + 654mm dome posts · Strip footing`,
+        summary: `${bays} × 798mm module(s) · DN 70 J-rails + 654mm & 580mm dome posts (H 2310)`,
       };
     },
   },
@@ -1885,6 +2029,145 @@ export const RAILING_MODELS = [
         group,
         dimensionsMm: { length: totalL + 120, width: 80, height: 1000 },
         summary: `${bays} × 1464mm bay(s) · Grade 316 Stainless Steel Type SS01 · Mill Finish`,
+      };
+    },
+  },
+
+  {
+    id: 'h2135c',
+    drawingNo: 'H 2135C',
+    title: 'Tubular Amenity Railings',
+    category: 'Pedestrian & Control Railings',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2135c.pdf',
+    description: 'Continuous bent DN 50 G.I. tubular amenity guardrail with 150mm corner bend radii and 300×300mm concrete footings.',
+    specs: {
+      steel: 'Grade 43 (BS 4360) DN 50 G.I. Tube (Ø60.3mm)',
+      concrete: 'Grade 20/20 (300×300×250mm min.)',
+      finish: 'Hot-dip galvanized (GS Section 18)',
+      notes: 'L1 = 1500–2500mm (max 2000mm if footway >2m, max 2500mm if footway <2m). No site welding.',
+    },
+    params: [
+      { key: 'bays', label: 'Number of Units', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'units' },
+      { key: 'spanL1', label: 'Unit Span (L1)', type: 'range', min: 1500, max: 2500, step: 100, default: 2000, unit: 'mm' },
+      { key: 'gap', label: 'Gap Between Units', type: 'range', min: 150, max: 500, step: 50, default: 250, unit: 'mm' },
+      { key: 'finish', label: 'Surface Finish', type: 'select', options: [{ value: 'galv', label: 'Hot-Dip Galvanized' }, { value: 'grey', label: 'Painted Grey' }, { value: 'yellow', label: 'Painted Yellow' }], default: 'galv' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const mat = getFinishMat(mats, params.finish);
+      const bays = Number(params.bays);
+      const span = Number(params.spanL1);
+      const gap = Number(params.gap);
+      const totalL = bays * span + (bays - 1) * gap;
+      const startX = -totalL / 2;
+      const tubeRadiusMm = 30.15; // DN 50 = 60.3mm OD
+      const heightMm = 1000;
+
+      for (let i = 0; i < bays; i++) {
+        const x0 = startX + i * (span + gap);
+        const x1 = x0 + span;
+        const path = makeRoundedBentTubePath(
+          [
+            [x0, -200, 0],
+            [x0, heightMm - tubeRadiusMm, 0],
+            [x1, heightMm - tubeRadiusMm, 0],
+            [x1, -200, 0],
+          ],
+          150
+        );
+        const geo = new THREE.TubeGeometry(path, 256, mm(tubeRadiusMm), 16, false);
+        addMesh(group, geo, mat, {
+          name: `tubular_rail_${i}`,
+          label: 'DN 50 Bent Tubular Amenity Rail',
+          dimsMm: `Ø60.3 mm · Span ${span} × H 1000 mm (150R)`,
+          materialName: 'Grade 43 (BS 4360) DN 50 G.I. Tube · Hot-Dip Galvanized',
+        });
+
+        createConcreteFootingMm(group, 300, 300, 250, null, mats, { x: mm(x0), z: 0 });
+        createConcreteFootingMm(group, 300, 300, 250, null, mats, { x: mm(x1), z: 0 });
+      }
+
+      return {
+        group,
+        dimensionsMm: { length: totalL, width: 60.3, height: heightMm },
+        summary: `${bays} × DN 50 G.I. U-frame @ ${span}mm span (150R bends)`,
+      };
+    },
+  },
+
+  {
+    id: 'h2136b',
+    drawingNo: 'H 2136B',
+    title: 'Tubular Trip Rails',
+    category: 'Pedestrian & Control Railings',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2136b.pdf',
+    description: 'Low-profile 440mm high DN 50 G.I. tubular trip rail for delineating pedestrian/cycle boundaries, with 150mm top corner radii and 1800mm bay spans.',
+    specs: {
+      steel: 'Grade 43 (BS 4360) DN 50 G.I. Tube (Ø60.3mm)',
+      concrete: 'Grade 20/20 (300×300×250mm footing)',
+      finish: 'Hot-dip galvanized to BS EN ISO 1461',
+      notes: '440mm exposed height; 1800mm bay c/c; 150R top bends; footing lowered in block-paved footpath.',
+    },
+    params: [
+      { key: 'unitMode', label: 'Unit Configuration', type: 'select', options: [{ value: 'multiple', label: 'Multiple Unit (Continuous Rail)' }, { value: 'single', label: 'Single Unit (1800mm U-Frame)' }], default: 'multiple' },
+      { key: 'bays', label: 'Number of Bays (Multiple Unit)', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'bays' },
+      { key: 'footpathType', label: 'Footpath Paving Allowance', type: 'select', options: [{ value: 0, label: 'Concrete Footpath (0 mm)' }, { value: -90, label: 'Block-Paved (-90 mm Footing)' }], default: 0 },
+      { key: 'finish', label: 'Surface Finish', type: 'select', options: [{ value: 'galv', label: 'Hot-Dip Galvanized' }, { value: 'yellow', label: 'Painted Yellow' }, { value: 'grey', label: 'Painted Grey' }], default: 'galv' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const mat = getFinishMat(mats, params.finish);
+      const isSingle = params.unitMode === 'single';
+      const bays = isSingle ? 1 : Number(params.bays);
+      const span = 1800;
+      const totalL = bays * span;
+      const startX = -totalL / 2;
+      const endX = startX + totalL;
+      const rTube = 30.15;
+      const topCenterY = 440 - rTube;
+      const footTopY = mm(Number(params.footpathType || 0));
+      const legBotMm = Number(params.footpathType || 0) - 200;
+
+      const mainPath = makeRoundedBentTubePath(
+        [
+          [startX, legBotMm, 0],
+          [startX, topCenterY, 0],
+          [endX, topCenterY, 0],
+          [endX, legBotMm, 0],
+        ],
+        150
+      );
+      const mainGeo = new THREE.TubeGeometry(mainPath, 160 + bays * 64, mm(rTube), 16, false);
+      addMesh(group, mainGeo, mat, {
+        name: 'trip_rail_frame',
+        label: 'DN 50 Bent Tubular Trip Rail',
+        dimsMm: `Ø60.3 mm · Span ${totalL} × H 440 mm (150R)`,
+        materialName: 'Grade 43 (BS 4360) DN 50 G.I. Tube · Hot-Dip Galvanized',
+      });
+
+      for (let i = 0; i <= bays; i++) {
+        const pxMm = startX + i * span;
+        if (i > 0 && i < bays) {
+          const legH = topCenterY - legBotMm;
+          createCylMm(group, rTube, rTube, legH, mat, {
+            x: mm(pxMm),
+            y: mm((topCenterY + legBotMm) / 2),
+            name: 'trip_mid_leg',
+            label: 'DN 50 Intermediate Vertical Leg',
+            dimsMm: `Ø60.3 × ${Math.round(legH)} mm`,
+          }, 16);
+        }
+        createConcreteFootingMm(group, 300, 300, 250, { w: 120, h: 6, d: 120, yOffsetFromBottom: 50 }, mats, {
+          x: mm(pxMm),
+          z: 0,
+          topY: footTopY,
+        });
+      }
+
+      return {
+        group,
+        dimensionsMm: { length: totalL + 60.3, width: 60.3, height: 440 },
+        summary: `${isSingle ? 'Single U-Unit' : `Multiple (${bays} bays)`} · DN 50 @ ${span}mm c/c · 440mm high`,
       };
     },
   },

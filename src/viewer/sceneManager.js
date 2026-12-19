@@ -482,16 +482,18 @@ export class HyDSceneManager {
     this.concreteOpacityPct = Math.max(0, Math.min(100, Number(pct)));
     const alpha = this.concreteOpacityPct / 100;
     const isTransparent = alpha < 1;
-    const mat = this.mats.concreteExposed;
+    const targetMats = [this.mats.concreteExposed, this.mats.mortarBed].filter(Boolean);
 
-    if (mat.transparent !== isTransparent) {
-      mat.transparent = isTransparent;
-      mat.needsUpdate = true;
+    for (const mat of targetMats) {
+      if (mat.transparent !== isTransparent) {
+        mat.transparent = isTransparent;
+        mat.needsUpdate = true;
+      }
+      mat.opacity = alpha;
+      mat.depthWrite = !isTransparent;
     }
-    mat.opacity = alpha;
-    mat.depthWrite = !isTransparent;
 
-    if (this.selectedMesh && this.selectedMesh.userData._origMaterial === mat) {
+    if (this.selectedMesh && targetMats.includes(this.selectedMesh.userData._origMaterial)) {
       const selMat = this.selectedMesh.material;
       if (selMat.transparent !== isTransparent) {
         selMat.transparent = isTransparent;
@@ -503,7 +505,10 @@ export class HyDSceneManager {
 
     if (this.activeModelGroup) {
       this.activeModelGroup.traverse((obj) => {
-        if (obj.isMesh && (obj.material === mat || obj.userData._origMaterial === mat)) {
+        if (
+          obj.isMesh &&
+          (targetMats.includes(obj.material) || targetMats.includes(obj.userData._origMaterial))
+        ) {
           obj.renderOrder = isTransparent ? 2 : 0;
           obj.castShadow = !isTransparent;
         }

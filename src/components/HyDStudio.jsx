@@ -25,8 +25,8 @@ function findLinkedModelTarget(drawingCode) {
   if (/^H2287|^H2289/.test(c)) return { modelId: 'h2287' };
   if (/^H2288/.test(c)) return { modelId: 'h2288' };
   if (/^H229[01]/.test(c)) return { modelId: 'h2290' };
-  if (/^H2292|^H2294/.test(c)) return { modelId: 'h2292', preset: { typeVariant: 'type10' } };
-  if (/^H2293/.test(c)) return { modelId: 'h2292', preset: { typeVariant: 'type11' } };
+  if (/^H2292|^H2294/.test(c)) return { modelId: 'h2292' };
+  if (/^H2293/.test(c)) return { modelId: 'h2293' };
   if (/^H2295/.test(c)) return { modelId: 'h2295', preset: { includeEndPanel: false } };
   if (/^H2296/.test(c)) return { modelId: 'h2295', preset: { includeEndPanel: true } };
   if (/^H229[789]/.test(c)) return { modelId: 'h2297' };
@@ -60,6 +60,20 @@ function findLinkedModelTarget(drawingCode) {
   if (/^H2196/.test(c)) return { modelId: 'h2190a', preset: { transitionMode: 'wbeam' } };
   if (/^H2238/.test(c)) return { modelId: 'h2190a', preset: { barrierSide: 'bus_containment', blockoutType: 'modified' } };
   if (/^H219[07]/.test(c)) return { modelId: 'h2190a' };
+  if (/^H2146/.test(c)) return { modelId: 'h2146c' };
+  if (/^H215[789]/.test(c)) return { modelId: 'h2159b' };
+  if (/^H2160/.test(c)) return { modelId: 'h2160a', preset: { variant: 'typeA' } };
+  if (/^H2161/.test(c)) return { modelId: 'h2160a', preset: { variant: 'typeB' } };
+  if (/^H2162/.test(c)) return { modelId: 'h2162a' };
+  if (/^H216[56]/.test(c)) return { modelId: 'h2165b' };
+  if (/^H216[89]/.test(c)) return { modelId: 'h2168a' };
+  if (/^H217[01]/.test(c)) return { modelId: 'h2170a' };
+  if (/^H2180/.test(c)) return { modelId: 'h2180a' };
+  if (/^H218[123]/.test(c)) return { modelId: 'h2182a' };
+  if (/^H218[456]/.test(c)) return { modelId: 'h2184b' };
+  if (/^H2243/.test(c)) return { modelId: 'h2243', preset: { mode: 'plug50' } };
+  if (/^H2244/.test(c)) return { modelId: 'h2243', preset: { mode: 'plug100' } };
+  if (/^H2245/.test(c)) return { modelId: 'h2243', preset: { mode: 'seal' } };
   if (/^H214[78]|^H219[89]|^H220[01]|^H2300/.test(c)) return { modelId: 'h2147g' };
   return null;
 }
