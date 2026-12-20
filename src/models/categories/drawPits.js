@@ -200,6 +200,151 @@ function createRoundedSquarePathMm(sizeMm, radMm, isHole = false) {
 }
 
 /**
+ * Helper: "UFO / ringed-planet" keyhole void path centered at (cxMm, cyMm) in 2D shape coords.
+ * Consists of a central circular bore (boreDia) crossed by a horizontal keyway slot (slotLen × slotW).
+ * Wound clockwise (hole winding) so Shape.holes punches a clean void.
+ */
+function createUfoKeyholePathMm(cxMm, cyMm, boreDia = 20, slotLen = 45, slotW = 12, isHole = true, rotRad = 0) {
+  const r = mm(boreDia / 2);
+  const hl = mm(slotLen / 2);
+  const hw = mm(Math.min(slotW / 2, boreDia / 2 - 0.5));
+  const dx = Math.sqrt(Math.max(0, r * r - hw * hw));
+  const theta = Math.asin(hw / r);
+  const segs = 16;
+
+  // Build CCW points first, then reverse for clockwise hole winding
+  const pts = [];
+  // Right slot end cap
+  pts.push([hl, -hw], [hl, hw]);
+  // Top-right intersection -> top arc -> top-left intersection
+  for (let i = 0; i <= segs; i++) {
+    const a = theta + ((Math.PI - 2 * theta) * i) / segs;
+    pts.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+  // Left slot end cap
+  pts.push([-hl, hw], [-hl, -hw]);
+  // Bottom-left intersection -> bottom arc -> bottom-right intersection
+  for (let i = 0; i <= segs; i++) {
+    const a = Math.PI + theta + ((Math.PI - 2 * theta) * i) / segs;
+    pts.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+
+  // Apply optional 2D rotation + translation
+  const cos = Math.cos(rotRad);
+  const sin = Math.sin(rotRad);
+  const cx = mm(cxMm);
+  const cy = mm(cyMm);
+  const xform = ([px, py]) => [cx + px * cos - py * sin, cy + px * sin + py * cos];
+  const ordered = isHole ? pts.slice().reverse() : pts;
+
+  const p = isHole ? new THREE.Path() : new THREE.Shape();
+  ordered.forEach((pt, idx) => {
+    const [tx, ty] = xform(pt);
+    if (idx === 0) p.moveTo(tx, ty);
+    else p.lineTo(tx, ty);
+  });
+  p.closePath();
+  return p;
+}
+
+/**
+ * Helper: Stadium oval keyhole slot path (e.g. 45×22 R11 per H 2169B).
+ */
+function createOvalKeyholePathMm(cxMm, cyMm, slotLen = 45, slotW = 22, isHole = true) {
+  const r = mm(slotW / 2);
+  const flat = mm(Math.max(0, slotLen / 2 - slotW / 2));
+  const segs = 12;
+  const pts = [];
+  for (let i = 0; i <= segs; i++) {
+    const a = -Math.PI / 2 + (Math.PI * i) / segs;
+    pts.push([flat + r * Math.cos(a), r * Math.sin(a)]);
+  }
+  for (let i = 0; i <= segs; i++) {
+    const a = Math.PI / 2 + (Math.PI * i) / segs;
+    pts.push([-flat + r * Math.cos(a), r * Math.sin(a)]);
+  }
+  const cx = mm(cxMm);
+  const cy = mm(cyMm);
+  const ordered = isHole ? pts.slice().reverse() : pts;
+  const p = isHole ? new THREE.Path() : new THREE.Shape();
+  ordered.forEach(([px, py], idx) => {
+    if (idx === 0) p.moveTo(cx + px, cy + py);
+    else p.lineTo(cx + px, cy + py);
+  });
+  p.closePath();
+  return p;
+}
+
+/**
+ * Helper: Recessed UFO keyhole bezel plate (punched 3D hole + dark interior void backing) seated horizontally at yTopMm.
+ */
+function createKeyholeAssemblyMm(parent, material, mats, {
+  xMm = 0,
+  yTopMm = 0,
+  zMm = 0,
+  outerW = 70,
+  outerD = 70,
+  outerRound = true,
+  boreDia = 20,
+  slotLen = 45,
+  slotW = 12,
+  bezelH = 6,
+  oval = false,
+  rotRad = 0,
+  name = 'keyhole_bezel',
+  label = 'UFO Keyhole Lifting Void (Ø20 + 12mm slide slot)',
+} = {}) {
+  const g = new THREE.Group();
+  g.position.set(mm(xMm), mm(yTopMm), mm(zMm));
+
+  // Matte pitch-dark cavity floor just above cover surface so the punched void always reads deep & hollow
+  const voidMat = new THREE.MeshStandardMaterial({
+    color: 0x090b0d,
+    roughness: 0.98,
+    metalness: 0.0,
+  });
+  const voidShape = oval
+    ? createOvalKeyholePathMm(0, 0, slotLen, slotW, false)
+    : createUfoKeyholePathMm(0, 0, boreDia, slotLen, slotW, false, rotRad);
+  const voidGeo = new THREE.ShapeGeometry(voidShape);
+  voidGeo.rotateX(-Math.PI / 2);
+  addMesh(g, voidGeo, voidMat, {
+    y: mm(0.4),
+    name: `${name}_void`,
+    label: `${label} (Hollow Void)`,
+    dimsMm: oval ? `${slotLen} × ${slotW} mm oval` : `Ø${boreDia} bore + ${slotLen} × ${slotW} mm slot`,
+  });
+
+  // Outer bezel plate with punched keyhole void rising bezelH above the void floor
+  const outer = new THREE.Shape();
+  if (outerRound) {
+    outer.absarc(0, 0, mm(outerW / 2), 0, Math.PI * 2, false);
+  } else {
+    outer.moveTo(mm(-outerW / 2), mm(-outerD / 2));
+    outer.lineTo(mm(outerW / 2), mm(-outerD / 2));
+    outer.lineTo(mm(outerW / 2), mm(outerD / 2));
+    outer.lineTo(mm(-outerW / 2), mm(outerD / 2));
+    outer.closePath();
+  }
+  outer.holes.push(
+    oval
+      ? createOvalKeyholePathMm(0, 0, slotLen, slotW, true)
+      : createUfoKeyholePathMm(0, 0, boreDia, slotLen, slotW, true, rotRad)
+  );
+  const bezelGeo = new THREE.ExtrudeGeometry(outer, { depth: mm(bezelH), bevelEnabled: false, curveSegments: 24 });
+  bezelGeo.rotateX(-Math.PI / 2);
+  addMesh(g, bezelGeo, material, {
+    y: mm(0.2),
+    name,
+    label,
+    dimsMm: oval ? `${slotLen} × ${slotW} mm oval slot` : `Ø${boreDia} + ${slotLen} × ${slotW} mm UFO slot`,
+  });
+
+  parent.add(g);
+  return g;
+}
+
+/**
  * Reusable Assembly: H 2162A Heavy Duty Cast Iron Cover & Frame (746×746×100mm, 600×600 clear opening).
  * Detailed per SECTION G-G, SECTION H-H, DETAIL 'Y', and SECTION J-J:
  *   - 40 | 20 | 40 stepped frame profile with undercut web, exterior stiffening ribs & 100×100×30 corner fixing pads
@@ -342,8 +487,12 @@ function buildHeavyDutyCoverH2162(parent, mats, { topY = 0, lidOffsetMm = 0, lab
   const lid = new THREE.Group();
   lid.position.y = mm(lidOffsetMm);
 
-  // Main cover body plate: 676×676 R108 (y = -35..-5mm, 30mm thk)
+  // Main cover body plate: 676×676 R108 (y = -35..-5mm, 30mm thk) with real punched UFO keyhole voids at x=±270, z=0
+  // Note: slot aligned along Z (rotRad=PI/2) or X (rotRad=0) matching PLAN OF KEY HOLE (horizontal key slide)
   const covBase = createRoundedSquarePathMm(676, 108, false);
+  for (const s of [-1, 1]) {
+    covBase.holes.push(createUfoKeyholePathMm(s * 270, 0, 20, 45, 12, true, 0));
+  }
   const covGeo = new THREE.ExtrudeGeometry(covBase, { depth: mm(30), bevelEnabled: false, curveSegments: 24 });
   covGeo.rotateX(-Math.PI / 2);
   covGeo.translate(0, -mm(35), 0);
@@ -422,26 +571,39 @@ function buildHeavyDutyCoverH2162(parent, mats, { topY = 0, lidOffsetMm = 0, lab
   createLabelPlateMm(lid, labelText, 160, 90, -5, { z: -210, bgHex: '#2e3338', fgHex: '#e2e6ea', matFallback: mats.darkSteel });
   createLabelPlateMm(lid, 'HyD 2162A', 160, 90, -5, { z: 210, bgHex: '#2e3338', fgHex: '#cfd5dc', matFallback: mats.darkSteel });
 
-  // Twin Ø20 keyhole pockets with plastic plugs (Section J-J: 45×12 boss + Ø20 plug)
+  // Twin Ø20 + 12×45mm UFO keyhole through-voids & underside lifting chambers (Section J-J)
   for (const s of [-1, 1]) {
-    createBoxMm(lid, 65, 28, 125, mats.castIron, {
+    // Hollow underside chamber box (65×125 outer, Ø45 internal bore per Section J-J)
+    const chShape = new THREE.Shape();
+    chShape.moveTo(mm(-32.5), mm(-62.5));
+    chShape.lineTo(mm(32.5), mm(-62.5));
+    chShape.lineTo(mm(32.5), mm(62.5));
+    chShape.lineTo(mm(-32.5), mm(62.5));
+    chShape.closePath();
+    const chHole = new THREE.Path();
+    chHole.absarc(0, 0, mm(22.5), 0, Math.PI * 2, true);
+    chShape.holes.push(chHole);
+    const chGeo = new THREE.ExtrudeGeometry(chShape, { depth: mm(28), bevelEnabled: false, curveSegments: 20 });
+    chGeo.rotateX(-Math.PI / 2);
+    chGeo.translate(0, -mm(63), 0);
+    addMesh(lid, chGeo, mats.castIron, {
       x: mm(s * 270),
-      y: -mm(49),
       name: 'keyhole_under_boss',
-      label: 'Keyhole Underside Reinforcement Boss (Sec. J-J)',
+      label: 'Keyhole Underside Ø45 Chamber (Sec. J-J)',
     });
-    createCylMm(lid, 22.5, 22.5, 10, mats.darkSteel, {
+    // Subtle raised cast collar rim framing the real through-void on the top face (y = -5..0mm)
+    const rimShape = new THREE.Shape();
+    rimShape.absarc(0, 0, mm(30), 0, Math.PI * 2, false);
+    rimShape.holes.push(createUfoKeyholePathMm(0, 0, 20, 45, 12, true, 0));
+    const rimGeo = new THREE.ExtrudeGeometry(rimShape, { depth: mm(3), bevelEnabled: false, curveSegments: 24 });
+    rimGeo.rotateX(-Math.PI / 2);
+    addMesh(lid, rimGeo, mats.darkSteel, {
       x: mm(s * 270),
       y: -mm(5),
-      name: 'keyhole_socket',
-      label: 'Ø45 Recessed Keyhole Socket',
-    }, 18);
-    createCylMm(lid, 10, 10, 12, mats.paintedBlack, {
-      x: mm(s * 270),
-      y: -mm(4),
-      name: 'keyhole_plug',
-      label: 'Ø20 Keyhole Plastic Plug',
-    }, 14);
+      name: 'keyhole_ufo_rim',
+      label: 'H 2162A UFO Keyhole Collar (Ø20 + 12×45mm slot)',
+      dimsMm: 'Ø20 bore + 45 × 12 mm horizontal slide slot',
+    });
   }
 
   root.add(lid);
@@ -495,20 +657,21 @@ function buildLightDutyCoverH2180(parent, mats, { topY = 0, lidOffsetMm = 0, lab
   // B.S. 4483 Ref. B385 steel mesh at mid depth
   createMeshGridMm(lid, 540, 540, -32, 100, 6, mats.rebarSteel, 'b385_mesh');
 
-  // Twin keyhole pockets (77mm Dia outer ring, Ø20 plug)
+  // Twin Ø77 cast-iron keyhole bezels with Ø20 + 12×45mm UFO keyhole void (H 2180A DETAILS OF KEY HOLE)
   for (const s of [-1, 1]) {
-    createCylMm(lid, 38.5, 38.5, 22, mats.castIron, {
-      x: mm(s * 240),
-      y: -mm(11),
-      name: 'ld_keyhole_boss',
-      label: 'Keyhole Cast Pocket (Ø77 / Ø45)',
-    }, 18);
-    createCylMm(lid, 10, 10, 24, mats.paintedBlack, {
-      x: mm(s * 240),
-      y: -mm(11),
-      name: 'keyhole_plug',
-      label: 'Ø20 Keyhole Plastic Plug',
-    }, 12);
+    createKeyholeAssemblyMm(lid, mats.castIron, mats, {
+      xMm: s * 240,
+      yTopMm: 0,
+      zMm: 0,
+      outerW: 77,
+      outerRound: true,
+      boreDia: 20,
+      slotLen: 45,
+      slotW: 12,
+      bezelH: 4,
+      name: 'ld_keyhole_ufo',
+      label: 'H 2180A UFO Keyhole (Ø77 boss · Ø20 + 12×45mm slot)',
+    });
   }
 
   // Embossed 'ATC' label
@@ -585,39 +748,39 @@ function buildPressedAngleCoverAssembly(parent, mats, {
     if (o.name === 'b385_mesh') o.userData.label = meshLabel;
   });
 
-  // Keyhole plate(s) per Detail 'X' (H 2165B) or oval keyholes (H 2169B)
+  // Keyhole plate(s) per Detail 'X' (H 2165B UFO keyhole) or triple oval keyholes (H 2169B)
   if (tripleKeyhole) {
     for (const [kx, kz] of [[0, -covD / 2 + 55], [0, covD / 2 - 55], [covW / 2 - 55, 0]]) {
-      createBoxMm(lid, 66, 20, 46, mats.galvanizedSteel, {
-        x: mm(kx),
-        y: -mm(10),
-        z: mm(kz),
-        name: 'keyhole_box',
-        label: 'M.S. Keyhole Pocket w/ Ø15 Drain Hole',
+      createKeyholeAssemblyMm(lid, mats.galvanizedSteel, mats, {
+        xMm: kx,
+        yTopMm: 0,
+        zMm: kz,
+        outerW: 66,
+        outerD: 46,
+        outerRound: false,
+        slotLen: 45,
+        slotW: 22,
+        bezelH: 4,
+        oval: true,
+        name: 'keyhole_oval',
+        label: 'H 2169B Oval Keyhole Slot (45×22 R11)',
       });
-      createCylMm(lid, 10, 10, 22, mats.paintedBlack, {
-        x: mm(kx),
-        y: -mm(10),
-        z: mm(kz),
-        name: 'keyhole_plug',
-        label: 'Keyhole Plastic Plug',
-      }, 12);
     }
   } else {
-    createBoxMm(lid, 100, 22, 100, mats.galvanizedSteel, {
-      x: mm(0),
-      y: -mm(11),
-      z: mm(Math.min(covD * 0.16, 40)),
-      name: 'keyhole_plate',
-      label: "100×100×6 M.S. Keyhole Plate (H 2165 Detail 'X')",
+    createKeyholeAssemblyMm(lid, mats.galvanizedSteel, mats, {
+      xMm: 0,
+      yTopMm: 0,
+      zMm: Math.min(covD * 0.16, 40),
+      outerW: 100,
+      outerD: 100,
+      outerRound: false,
+      boreDia: 20,
+      slotLen: 45,
+      slotW: 12,
+      bezelH: 4,
+      name: 'keyhole_ufo_plate',
+      label: "100×100×6 M.S. Plate w/ UFO Keyhole (H 2165 Detail 'X')",
     });
-    createCylMm(lid, 10, 10, 24, mats.paintedBlack, {
-      x: mm(0),
-      y: -mm(11),
-      z: mm(Math.min(covD * 0.16, 40)),
-      name: 'keyhole_plug',
-      label: 'Ø20 Keyhole Plastic Plug',
-    }, 12);
   }
 
   createLabelPlateMm(
@@ -1567,13 +1730,20 @@ export const DRAW_PIT_MODELS = [
           name: 'corner_keyhole_pocket',
           label: `Corner Keyhole Chamber & "${params.mark}" Mark (H 2186C)`,
         });
-        createCylMm(lid, 12.5, 12.5, 14, mats.paintedBlack, {
-          x: mm(s * (covW / 2 - 42)),
-          y: mm(trayH - 6),
-          z: mm(-s * (covW / 2 - 42)),
-          name: 'keyhole_plug',
-          label: 'Ø25/Ø50 Keyhole Plastic Plug',
-        }, 12);
+        createKeyholeAssemblyMm(lid, mats.galvanizedSteel, mats, {
+          xMm: s * (covW / 2 - 42),
+          yTopMm: trayH - 1,
+          zMm: -s * (covW / 2 - 42),
+          outerW: 66,
+          outerRound: true,
+          boreDia: 25,
+          slotLen: 50,
+          slotW: 12,
+          bezelH: 4,
+          rotRad: Math.PI / 4,
+          name: 'recess_keyhole_ufo',
+          label: 'H 2186C UFO Keyhole (Ø25 + 12×50mm slide slot)',
+        });
       }
 
       createLabelPlateMm(lid, params.mark || 'ATC', 110, 42, trayH + t - 4, {
