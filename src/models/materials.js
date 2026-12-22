@@ -425,7 +425,13 @@ export function createMaterialLibrary() {
       color: 0x8e908a,
       metalness: 0.02,
       roughness: 0.94,
-      userData: { materialLabel: '1:3 Cement Mortar Bedding & Haunching' },
+      userData: { materialLabel: 'Grade 20/20 Concrete Foundation & Backing' },
+    }),
+    sandCementMortar: new THREE.MeshStandardMaterial({
+      color: 0xc4a977,
+      metalness: 0.0,
+      roughness: 0.97,
+      userData: { materialLabel: '1:3 Sand-Cement Mortar Bedding & Joint' },
     }),
     foamSeal: new THREE.MeshStandardMaterial({
       color: 0xc9b47e,

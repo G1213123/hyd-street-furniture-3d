@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import section1Catalog from '../data/section1Catalog.json';
 import section2Catalog from '../data/section2Catalog.json';
 import { HYD_MODELS } from '../models/catalogModels.js';
 import { HyDSceneManager } from '../viewer/sceneManager.js';
@@ -13,6 +14,16 @@ const LEGACY_CONCRETE_MAP = {
 
 function findLinkedModelTarget(drawingCode) {
   const c = drawingCode.toUpperCase();
+  if (/^H1101/.test(c)) return { modelId: 'h1101f' };
+  if (/^H1102/.test(c)) return { modelId: 'h1102c' };
+  if (/^H1118/.test(c)) return { modelId: 'h1118a', preset: { variant: 'k1' } };
+  if (/^H1119/.test(c)) return { modelId: 'h1118a', preset: { variant: 'drop_h1119' } };
+  if (/^H1134/.test(c)) return { modelId: 'h1118a', preset: { variant: 'drop_h1134' } };
+  if (/^H1117/.test(c)) return { modelId: 'h1117b' };
+  if (/^H111[34]/.test(c)) return { modelId: 'h1113c', preset: { variant: 'standard_h1113c' } };
+  if (/^H1136/.test(c)) return { modelId: 'h1113c', preset: { variant: 'levelled_h1136' } };
+  if (/^H1103/.test(c)) return { modelId: 'h1103g' };
+  if (/^H1104/.test(c)) return { modelId: 'h1104c_footway' };
   if (/^H2132|^H2138/.test(c)) return { modelId: 'h2132h' };
   if (/^H213[014]|^H2277/.test(c)) return { modelId: 'h2130i' };
   if (/^H2135|^H2144/.test(c)) return { modelId: 'h2135c' };
@@ -74,6 +85,23 @@ function findLinkedModelTarget(drawingCode) {
   if (/^H2243/.test(c)) return { modelId: 'h2243', preset: { mode: 'plug50' } };
   if (/^H2244/.test(c)) return { modelId: 'h2243', preset: { mode: 'plug100' } };
   if (/^H2245/.test(c)) return { modelId: 'h2243', preset: { mode: 'seal' } };
+  if (/^H2106/.test(c)) return { modelId: 'h2104', preset: { barrierVariant: 'flanged_mount' } };
+  if (/^H2139/.test(c)) return { modelId: 'h2139b' };
+  if (/^H2145/.test(c)) return { modelId: 'h2145c' };
+  if (/^H215[01]/.test(c)) return { modelId: 'h2150b' };
+  if (/^H2163/.test(c)) return { modelId: 'h2163b', preset: { variant: 'typeC' } };
+  if (/^H2164/.test(c)) return { modelId: 'h2163b', preset: { variant: 'delta4' } };
+  if (/^H226[89]|^H2270/.test(c)) return { modelId: 'h2269b' };
+  if (/^H2278/.test(c)) return { modelId: 'h2278a' };
+  if (/^H2276/.test(c)) return { modelId: 'h2276b' };
+  if (/^H2167/.test(c)) return { modelId: 'h2167a' };
+  if (/^H2231/.test(c)) return { modelId: 'h2231' };
+  if (/^H2232/.test(c)) return { modelId: 'h2232c' };
+  if (/^H230[1234]/.test(c)) return { modelId: 'h2301' };
+  if (/^H221[56]/.test(c)) return { modelId: 'h2212a', preset: { signType: 'IIIA' } };
+  if (/^H22(1[2-4]|1[7-9]|2[0-5])/.test(c)) return { modelId: 'h2212a' };
+  if (/^H222[89]/.test(c)) return { modelId: 'h2228e', preset: { mountStyle: 'centre' } };
+  if (/^H2227|^H2230/.test(c)) return { modelId: 'h2228e', preset: { mountStyle: 'cantilever' } };
   if (/^H214[78]|^H219[89]|^H220[01]|^H2300/.test(c)) return { modelId: 'h2147g' };
   return null;
 }
@@ -83,6 +111,34 @@ function findLinkedModelId(drawingCode) {
 }
 
 const STORAGE_KEY = 'hyd-street-furniture-studio-v1';
+
+// Newly added / upgraded models highlighted in amber for later review
+const REVIEW_MODEL_IDS = new Set([
+  'h2139b',
+  'h2278a',
+  'h2276b',
+  'h2167a',
+  'h2150b',
+  'h2163b',
+  'h2145c',
+  'h2232c',
+  'h2301',
+  'h2228e',
+  'h2269b',
+  'h2231',
+  'h2212a',
+  'h2212a_double',
+  'h1118a',
+  'h1117b',
+  'h1113c',
+  'h1103g',
+  'h1104c_footway',
+  'h1104c_cycle',
+  'h1101f',
+  'h1102c',
+]);
+
+const ALL_CATALOG_DRAWINGS = [...section1Catalog, ...section2Catalog];
 
 function buildInitialParamsMap() {
   const map = {};
@@ -398,7 +454,7 @@ export default function HyDStudio() {
 
   const stocktakeCounts = useMemo(() => {
     const counts = {};
-    for (const item of section2Catalog) {
+    for (const item of ALL_CATALOG_DRAWINGS) {
       counts[item.category] = (counts[item.category] || 0) + 1;
     }
     return counts;
@@ -406,7 +462,7 @@ export default function HyDStudio() {
 
   const stocktakeRows = useMemo(() => {
     const q = stocktakeSearch.trim().toLowerCase();
-    return section2Catalog.filter((item) => {
+    return ALL_CATALOG_DRAWINGS.filter((item) => {
       if (stocktakeCategory !== 'ALL' && item.category !== stocktakeCategory) return false;
       if (stocktakeModeledOnly && !findLinkedModelId(item.code)) return false;
       if (q && !item.code.toLowerCase().includes(q) && !item.title.toLowerCase().includes(q)) {
@@ -489,7 +545,7 @@ export default function HyDStudio() {
             type="button"
             onClick={() => setActiveView('stocktake')}
           >
-            Section 2 Stocktake (171 Drawings)
+            Section 1 & 2 Stocktake ({ALL_CATALOG_DRAWINGS.length} Drawings)
           </button>
         </nav>
 
@@ -559,17 +615,23 @@ export default function HyDStudio() {
                 <div className="cat-group-label">{cat}</div>
                 {filteredModels
                   .filter((item) => item.category === cat)
-                  .map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`model-item${m.id === activeModel.id ? ' active' : ''}`}
-                      onClick={() => handleSelectModel(m.id, true)}
-                    >
-                      <span className="model-code">{m.drawingNo}</span>
-                      <span className="model-title">{m.title}</span>
-                    </button>
-                  ))}
+                  .map((m) => {
+                    const isNew = REVIEW_MODEL_IDS.has(m.id);
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        className={`model-item${m.id === activeModel.id ? ' active' : ''}${isNew ? ' needs-review' : ''}`}
+                        onClick={() => handleSelectModel(m.id, true)}
+                      >
+                        <span className="model-code">
+                          {m.drawingNo}
+                          {isNew && <span className="model-new-badge">New</span>}
+                        </span>
+                        <span className="model-title">{m.title}</span>
+                      </button>
+                    );
+                  })}
               </div>
             ))}
           </div>
@@ -745,18 +807,20 @@ export default function HyDStudio() {
               >
                 Footings
               </button>
-              <button
-                id="toggle-roadside"
-                className={`vp-btn${roadsideVisible ? ' active' : ''}`}
-                type="button"
-                onClick={() => {
-                  const next = !roadsideVisible;
-                  setRoadsideVisible(next);
-                  sceneMgrRef.current?.setRoadsideVisible(next);
-                }}
-              >
-                HK Roadside
-              </button>
+              {!activeModel.hasOwnPavement && (
+                <button
+                  id="toggle-roadside"
+                  className={`vp-btn${roadsideVisible ? ' active' : ''}`}
+                  type="button"
+                  onClick={() => {
+                    const next = !roadsideVisible;
+                    setRoadsideVisible(next);
+                    sceneMgrRef.current?.setRoadsideVisible(next);
+                  }}
+                >
+                  HK Roadside
+                </button>
+              )}
               <button
                 id="toggle-bbox"
                 className={`vp-btn${bboxVisible ? ' active' : ''}`}
@@ -982,17 +1046,25 @@ export default function HyDStudio() {
       >
         <div className="stocktake-header">
           <div>
-            <h2>HyD Section 2: Street Furniture — Complete Website Stocktake</h2>
+            <h2>HyD Sections 1 &amp; 2 — Complete Website Stocktake</h2>
             <p className="subtitle">
               Cataloged directly from{' '}
+              <a
+                href="https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/section1.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Section 1: Roads (36)
+              </a>{' '}
+              &amp;{' '}
               <a
                 href="https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/section2.html"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/section2.html
+                Section 2: Street Furniture (171)
               </a>{' '}
-              — 171 official CAD/PDF drawings across 6 furniture categories.
+              — {ALL_CATALOG_DRAWINGS.length} official CAD/PDF drawings.
             </p>
           </div>
           <div className="stocktake-filters">
@@ -1021,8 +1093,8 @@ export default function HyDStudio() {
             className={`cat-card${stocktakeCategory === 'ALL' ? ' active' : ''}`}
             onClick={() => setStocktakeCategory('ALL')}
           >
-            <div className="cat-card-count">{section2Catalog.length}</div>
-            <div className="cat-card-name">All Section 2 Drawings</div>
+            <div className="cat-card-count">{ALL_CATALOG_DRAWINGS.length}</div>
+            <div className="cat-card-name">All Sections 1 &amp; 2</div>
           </button>
           {Object.entries(stocktakeCounts).map(([cat, count]) => (
             <button

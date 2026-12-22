@@ -2346,4 +2346,134 @@ export const BEAM_BARRIER_MODELS = [
       };
     },
   },
+
+  {
+    id: 'h2276b',
+    drawingNo: 'H 2276B',
+    title: 'Emergency Access Gate (EAG)',
+    category: 'Gates',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2276b.pdf',
+    description: 'Central-reserve emergency crossing gate (H 2276B) fabricated from 4 continuous rounded-corner 40×10 red (BS 381C No. 538) flat-bar loops (500mm tall, y=500..1000mm: left/right cantilever wing loops, central outer loop, and middle E.Q. inner loop) welded to twin 50×50×3.2 SHS removable posts in 60×60×3.2 sockets with T10 U-hooks and 600mm chains/shackles.',
+    specs: {
+      steel: 'S275JR 50×50×3.2 SHS Posts, 60×60×3.2 Sockets, 40×10 Continuous Flats (R55 bends), T10 U-Hooks',
+      concrete: 'Grade 20/20 Footings (600×600×600mm, 150×100 recess, 200×200×10 plate)',
+      finish: 'HDG (BS EN ISO 1461) + Paint System I Red (BS 381C No. 538)',
+      notes: '1200–1800mm central span (3 E.Q. bays) + 500–900mm cantilever wings; 500mm clear + 500mm gate height; chain WLL ≥1350kg.',
+    },
+    params: [
+      { key: 'centerSpan', label: 'Central Gate Span', type: 'range', min: 1200, max: 1800, step: 100, default: 1500, unit: 'mm' },
+      { key: 'wingSpan', label: 'Cantilever Wing (each side)', type: 'range', min: 500, max: 900, step: 100, default: 700, unit: 'mm' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const span = Number(params.centerSpan);
+      const wing = Number(params.wingSpan);
+      const totalL = span + 50 + 2 * wing;
+      const redMat = mats.paintedRed;
+
+      // Helper: continuous rounded-corner 40×10 flat bar loop centered on Z=0 (40mm deep, 10mm thick, R_out=55mm)
+      const addRoundedFlatLoop = (x0, x1, y0, y1, rOut, thk, depth, name, label) => {
+        const w = x1 - x0;
+        const h = y1 - y0;
+        const r = Math.min(rOut, w * 0.45, h * 0.45);
+        const makeRoundedRect = (px0, py0, px1, py1, rad, isHole = false) => {
+          const p = isHole ? new THREE.Path() : new THREE.Shape();
+          p.moveTo(mm(px0 + rad), mm(py0));
+          p.lineTo(mm(px1 - rad), mm(py0));
+          p.absarc(mm(px1 - rad), mm(py0 + rad), mm(rad), -Math.PI / 2, 0, false);
+          p.lineTo(mm(px1), mm(py1 - rad));
+          p.absarc(mm(px1 - rad), mm(py1 - rad), mm(rad), 0, Math.PI / 2, false);
+          p.lineTo(mm(px0 + rad), mm(py1));
+          p.absarc(mm(px0 + rad), mm(py1 - rad), mm(rad), Math.PI / 2, Math.PI, false);
+          p.lineTo(mm(px0), mm(py0 + rad));
+          p.absarc(mm(px0 + rad), mm(py0 + rad), mm(rad), Math.PI, Math.PI * 1.5, false);
+          return p;
+        };
+        const outer = makeRoundedRect(x0, y0, x1, y1, r, false);
+        const inner = makeRoundedRect(x0 + thk, y0 + thk, x1 - thk, y1 - thk, Math.max(4, r - thk), true);
+        outer.holes.push(inner);
+        const geo = new THREE.ExtrudeGeometry(outer, { depth: mm(depth), bevelEnabled: false, curveSegments: 16 });
+        geo.translate(0, 0, -mm(depth / 2));
+        addMesh(group, geo, redMat, {
+          name,
+          label,
+          dimsMm: `${Math.round(w)} × ${Math.round(h)} × 40×10 flat (R${Math.round(r)})`,
+          materialName: 'S275JR Steel · HDG + Red BS 381C No. 538',
+        });
+      };
+
+      // Twin 50×50×3.2 SHS removable posts seated in 60×60×3.2 sockets inside 600×600×600 concrete footings
+      for (const s of [-1, 1]) {
+        const px = mm(s * (span / 2));
+        createBoxMm(group, 50, 1400, 50, redMat, {
+          x: px,
+          y: mm(300),
+          name: 'eag_post',
+          label: '50×50×3.2 SHS Removable Post',
+        });
+        createBoxMm(group, 56, 3, 56, redMat, {
+          x: px,
+          y: mm(1001.5),
+          name: 'eag_post_cap',
+          label: '3mm Welded Post Top Cap',
+        });
+        // 60×60×3.2 SHS buried socket
+        createBoxMm(group, 60, 400, 60, mats.galvanizedSteel, {
+          x: px,
+          y: mm(-200),
+          isFooting: true,
+          name: 'eag_socket',
+          label: '60×60×3.2 SHS Socket (in 150×100 recess)',
+        });
+        // T10 U-hook anchor embedded below footing edge & emerging beside socket
+        const uHookGeo = new THREE.TorusGeometry(mm(36), mm(5), 8, 16, Math.PI);
+        addMesh(group, uHookGeo, mats.galvanizedSteel, {
+          x: px + mm(s * 60),
+          y: mm(2),
+          z: mm(35),
+          name: 't10_u_hook',
+          label: 'T10 High-Tensile U-Hook (CS 2, HDG)',
+        });
+        // Latch plate (Detail '1': 5 thk steel plate welded to post face w/ shackle hole)
+        createBoxMm(group, 50, 100, 5, redMat, {
+          x: px + mm(s * 25),
+          y: mm(100),
+          z: mm(27.5),
+          name: 'latch_plate',
+          label: "5mm Steel Shackle Latch Plate (Detail '1')",
+        });
+        // Interlocking chain links connecting Detail '1' latch plate down to T10 U-hook
+        const linkGeo = new THREE.TorusGeometry(mm(14), mm(3.5), 8, 14);
+        for (let li = 0; li < 4; li++) {
+          const ly = 92 - li * 22;
+          addMesh(group, linkGeo, mats.galvanizedSteel, {
+            x: px + mm(s * (38 + li * 7)),
+            y: mm(ly),
+            z: mm(35),
+            ry: li % 2 === 0 ? 0 : Math.PI / 2,
+            name: 'eag_chain',
+            label: '600mm Steel Chain & Shackles (WLL ≥1350kg)',
+          });
+        }
+        createConcreteFootingMm(group, 600, 600, 600, { w: 200, h: 10, d: 200, yOffsetFromBottom: 100 }, mats, { x: px, z: 0 });
+      }
+
+      // Exact H 2276B 4 continuous rounded-corner 40×10 flat bar loops (y = 500..1000mm, 500mm clear above ground):
+      // 1 & 2. Left & right cantilevered wing loops (welded to outer faces of twin 50×50 SHS posts)
+      addRoundedFlatLoop(-span / 2 - 25 - wing, -span / 2 - 25, 500, 1000, 55, 10, 40, 'eag_wing_left', 'Left Cantilever Wing Loop (40×10 Flat, H 2276B)');
+      addRoundedFlatLoop(span / 2 + 25, span / 2 + 25 + wing, 500, 1000, 55, 10, 40, 'eag_wing_right', 'Right Cantilever Wing Loop (40×10 Flat, H 2276B)');
+      // 3. Central outer loop (between inner faces of twin 50×50 SHS posts)
+      const clearSpan = span - 50;
+      addRoundedFlatLoop(-clearSpan / 2, clearSpan / 2, 500, 1000, 55, 10, 40, 'eag_center_outer', 'Central Outer Loop (40×10 Flat, H 2276B)');
+      // 4. Inner middle-bay loop (divides central span into 3 equal bays: E.Q. | E.Q. | E.Q.)
+      const bayW = clearSpan / 3;
+      addRoundedFlatLoop(-bayW / 2, bayW / 2, 510, 990, 55, 10, 40, 'eag_center_inner', 'Central Inner Bay Loop (E.Q. 1/3 Span, 40×10 Flat, H 2276B)');
+
+      return {
+        group,
+        dimensionsMm: { length: totalL, width: 600, height: 1003 },
+        summary: `EAG (H 2276B) · ${span}mm center (3 E.Q. bays) + 2×${wing}mm wings · 40×10 rounded loops`,
+      };
+    },
+  },
 ];

@@ -315,6 +315,39 @@ select:focus {
   border-color: rgba(56, 189, 248, 0.45);
 }
 
+.model-item.needs-review {
+  background: rgba(245, 158, 11, 0.11);
+  border-color: rgba(245, 158, 11, 0.38);
+  border-left: 3px solid #f59e0b;
+}
+
+.model-item.needs-review:hover {
+  background: rgba(245, 158, 11, 0.18);
+}
+
+.model-item.needs-review.active {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(251, 191, 36, 0.72);
+}
+
+.model-item.needs-review .model-code {
+  color: #fbbf24;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.model-new-badge {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 999px;
+  color: #1c1917;
+  background: #f59e0b;
+}
+
 .model-item-code {
   font-size: 11px;
   font-weight: 700;

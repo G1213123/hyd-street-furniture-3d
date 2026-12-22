@@ -1226,28 +1226,29 @@ function createRemovableUnitWithHolesGeo(unitLenMm, halfBaseMm, halfElbowMm, hal
 export const CONCRETE_BARRIER_MODELS = [
   {
     id: 'h2104',
-    drawingNo: 'H 2103 – H 2105/2',
+    drawingNo: 'H 2103 – H 2106B',
     title: 'Concrete Profile Barrier',
     category: 'Concrete Profile & Median Barriers',
     pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2104-1c.pdf',
     description:
-      'Complete precast Grade 30/20 New Jersey concrete profile barrier family (R250/R40 fillets, 250mm fixed embedment, BS 4483 A393 mesh & Ø12 lifting bars) covering H 2104/1C Single Faced, H 2104/2A Double Faced, H 2103 1:10 Terminal Section, and H 2105/2 Double Barrier with Granular or Planter Infill.',
+      'Complete precast Grade 30/20 New Jersey concrete profile barrier family (R250/R40 fillets, 250mm fixed embedment, BS 4483 A393 mesh & Ø12 lifting bars) covering H 2104/1C Single Faced, H 2104/2A Double Faced, H 2103 1:10 Terminal Section, H 2105/2 Granular/Planter Infill, and H 2106B Flanged Lighting Column Mount.',
     specs: {
-      steel: 'BS 4483 Type A393 Welded Fabric (60mm cover) + 2× Ø12 M.S. Lifting Bars · 90×40/80×30 shear keys (Double / Terminal)',
-      concrete: 'Grade 30/20 Precast + 50mm Grade 30/20 Topping (H 2105/2), Class F5 exposed, F3 joints, 250mm fixed embedment',
-      finish: 'Smooth precast steel-mould finish (R250/R40 fillets) · 0.25mm polyethylene sheeting & 20×20 joint sealant (H 2105/2)',
-      notes: 'H 2104/1C (385×1050), H 2104/2A (620×1050), H 2103 (8×1000mm 1:10 taper to 170mm min base), H 2105/2 (granular/planter infill + 50×50 rebate).',
+      steel: 'BS 4483 Type A393 Welded Fabric (60mm cover) + 2× Ø12 M.S. Lifting Bars · 4× M24 Gr. 8.8 Bolts (H 2106B)',
+      concrete: 'Grade 30/20 Precast + 50mm Topping (H 2105/2) / Grade 20/20 Plinth Fill (H 2106B)',
+      finish: 'Smooth precast steel-mould finish (R250/R40 fillets) · 0.25mm PE sheeting & 20×20 joint sealant',
+      notes: 'H 2104/1C (385×1050), H 2104/2A (620×1050), H 2103 (8×1000mm 1:10 taper), H 2105/2 (infill), H 2106B (flanged mount + draw pit + ducts).',
     },
     params: [
       {
         key: 'barrierVariant',
-        label: 'Barrier Type (H 2103 – H 2105/2)',
+        label: 'Barrier Type (H 2103 – H 2106B)',
         type: 'select',
         options: [
           { value: 'single', label: 'Single Faced (H 2104/1C)' },
           { value: 'double', label: 'Double Faced (H 2104/2A)' },
           { value: 'terminal', label: 'Terminal Section 1:10 Taper (H 2103)' },
           { value: 'infill', label: 'With Granular / Planter Infill (H 2105/2)' },
+          { value: 'flanged_mount', label: 'Flanged Lighting Column Mount (H 2106B)' },
         ],
         default: 'single',
       },
@@ -1293,6 +1294,24 @@ export const CONCRETE_BARRIER_MODELS = [
         ],
         default: 'granular',
         showWhen: (p) => p.barrierVariant === 'infill',
+      },
+      {
+        key: 'coreWidth',
+        label: 'Central Core Width Between Barriers',
+        type: 'range',
+        min: 500,
+        max: 1000,
+        step: 50,
+        default: 500,
+        unit: 'mm',
+        showWhen: (p) => p.barrierVariant === 'flanged_mount',
+      },
+      {
+        key: 'showColumnStub',
+        label: 'Show Column Base Stub (By Others)',
+        type: 'toggle',
+        default: false,
+        showWhen: (p) => p.barrierVariant === 'flanged_mount',
       },
     ],
     build(params, mats) {
@@ -1390,6 +1409,119 @@ export const CONCRETE_BARRIER_MODELS = [
           group,
           dimensionsMm: { length: totalL, width: 675, height: 1050 },
           summary: `H 2103 Terminal · 8 precast units (${gap}mm joints) · 1:10 taper to ground`,
+        };
+      }
+
+      if (variant === 'flanged_mount') {
+        // H 2106B — uses exact same single-faced H 2104/1C CPB units back-to-back across coreWidth (min 3 units for 3000mm plinth)
+        const effUnits = Math.max(3, units);
+        const effL = effUnits * unitLen + (effUnits - 1) * gap;
+        const effStartX = -effL / 2;
+        const coreW = Math.max(500, Number(params.coreWidth) || 500);
+        const halfCore = coreW / 2;
+        const totalWidth = 385 + coreW + 385;
+        const geos = createSingleFacedUnitGeos();
+        appendSingleFacedRun(group, mats, geos, { units: effUnits, gap, startX: effStartX, zCenterMm: +(halfCore + 192.5), flipZ: false });
+        appendSingleFacedRun(group, mats, geos, { units: effUnits, gap, startX: effStartX, zCenterMm: -(halfCore + 192.5), flipZ: true });
+
+        // Grade 20/20 reinforced concrete infill (full depth y=-250..+800, hollow pocket around draw pit x=-500..+100)
+        const leftFillL = effL / 2 - 500;
+        if (leftFillL > 0) {
+          createBoxMm(group, leftFillL, 1050, coreW, mats.concreteExposed, {
+            x: mm(-effL / 2 + leftFillL / 2),
+            y: mm(275),
+            name: 'plinth_fill_left',
+            label: 'Grade 20/20 In-situ Concrete Fill (H 2106B)',
+          });
+        }
+        const rightFillL = effL / 2 - 100;
+        if (rightFillL > 0) {
+          createBoxMm(group, rightFillL, 1050, coreW, mats.concreteExposed, {
+            x: mm(100 + rightFillL / 2),
+            y: mm(275),
+            name: 'plinth_fill_right',
+            label: 'Grade 20/20 In-situ Concrete Fill (H 2106B)',
+          });
+        }
+        // Lower concrete base under draw pit (600mm span, y=-250..+300)
+        createBoxMm(group, 600, 550, coreW, mats.concreteExposed, {
+          x: mm(-200),
+          y: mm(25),
+          name: 'plinth_fill_mid_base',
+          label: 'Concrete Base Under Draw Pit (H 2106B)',
+        });
+        // Removable concrete draw-pit cover (550×300×50) + M.S. lifting handle
+        createBoxMm(group, 550, 50, 300, mats.concreteExposed, {
+          x: mm(-200),
+          y: mm(775),
+          name: 'pit_cover',
+          label: 'Removable Concrete Cover (550×300×50, H 2106B)',
+        });
+        createBoxMm(group, 100, 22, 12, mats.galvanizedSteel, {
+          x: mm(-200),
+          y: mm(811),
+          name: 'lifting_handle',
+          label: 'M.S. Lifting Handle (H 2106B)',
+        });
+        // Ø100 & Ø75 PVC ducts running longitudinally through barrier plinth
+        createCylMm(group, 50, 50, effL + 400, mats.darkSteel, {
+          y: mm(250),
+          z: mm(-70),
+          rz: Math.PI / 2,
+          name: 'pvc_duct_100',
+          label: 'Ø100 PVC Cable Duct (H 2106B)',
+        }, 18);
+        createCylMm(group, 37.5, 37.5, effL + 400, mats.darkSteel, {
+          y: mm(470),
+          z: mm(70),
+          rz: Math.PI / 2,
+          name: 'pvc_duct_75',
+          label: 'Ø75 PVC Cable Duct (H 2106B)',
+        }, 16);
+        // Anchor assembly centered at x = +450mm
+        const ax = mm(450);
+        createBoxMm(group, 400, 10, 400, mats.galvanizedSteel, {
+          x: ax,
+          y: mm(105),
+          name: 'anchor_plate',
+          label: '400×400×10 M.S. Anchor Plate (H 2106B)',
+        });
+        for (const bx of [-150, 150]) {
+          for (const bz of [-150, 150]) {
+            createCylMm(group, 12, 12, 820, mats.galvanizedSteel, {
+              x: ax + mm(bx),
+              y: mm(510),
+              z: mm(bz),
+              name: 'm24_anchor_bolt',
+              label: 'M24 Gr. 8.8 Anchor Bolt (800mm, H 2106B)',
+            }, 12);
+            createCylMm(group, 30, 30, 16, mats.darkSteel, {
+              x: ax + mm(bx),
+              y: mm(840),
+              z: mm(bz),
+              name: 'm24_nut_washer',
+              label: 'M24 Nut & Ø60×6 Washer (Bitumen Coated)',
+            }, 6);
+          }
+        }
+        createBoxMm(group, 400, 20, 400, mats.galvanizedSteel, {
+          x: ax,
+          y: mm(820),
+          name: 'flange_plate',
+          label: '400×400×20 Galv. Column Flange Plate (H 2106B)',
+        });
+        if (params.showColumnStub) {
+          createCylMm(group, 110, 115, 650, mats.galvanizedSteel, {
+            x: ax,
+            y: mm(1155),
+            name: 'lighting_column_stub',
+            label: '10m/12m Flanged Lighting Column Stub (By Others)',
+          }, 24);
+        }
+        return {
+          group,
+          dimensionsMm: { length: effL + 400, width: totalWidth, height: params.showColumnStub ? 1730 : 1170 },
+          summary: `H 2106B Flanged Column Mount · Core ${coreW}mm · ${effUnits} H 2104/1C pair(s) · 4× M24 bolts`,
         };
       }
 
@@ -1510,7 +1642,7 @@ export const CONCRETE_BARRIER_MODELS = [
     id: 'h2108c',
     drawingNo: 'H 2108C',
     title: 'Emergency Crash Gate',
-    category: 'Concrete Profile & Median Barriers',
+    category: 'Gates',
     pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2108c.pdf',
     description:
       'Removable red-painted DN 50 & DN 20 tubular steel emergency crash gate with cantilevered rounded wings, X-braced 1200 mm central frame, Ø45×900 mm cast iron shear rods sliding into DN 50 concrete-embedded sleeves, and 600×600×600 mm Grade 20/20 footings.',
@@ -1946,4 +2078,5 @@ export const CONCRETE_BARRIER_MODELS = [
       };
     },
   },
+
 ];

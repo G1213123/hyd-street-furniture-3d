@@ -2019,4 +2019,338 @@ export const DRAW_PIT_MODELS = [
       };
     },
   },
+
+  {
+    id: 'h2167a',
+    drawingNo: 'H 2167A',
+    title: 'T125B Traffic Controller Base & Earth Pit',
+    category: 'Roadside Infrastructure & Pits',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2167a.pdf',
+    description: 'Construction details for T125B traffic controller base: 600×600×760mm concrete foundation block carrying a Ø168×1626mm controller pole (with 304×102 cable entry opening) abutting a 400×400 concrete earth/drawpit (H 2166B recessed cover) with Ø100 telecom, power, and aspect ducts.',
+    specs: {
+      steel: 'Ø168×1626mm Controller Pole (supplied by Government) + H 2166B Cover',
+      concrete: 'Grade 20/20 Block (600×600×760mm) + 400×400 Earth Pit (Ø50 drain)',
+      finish: 'Galvanized Steel Pole & Cover; Ø100 UPVC Cable Ducts',
+      notes: 'Controller head is mounted on top of the Ø168 pole by others; use Concrete slider to inspect cable opening.',
+    },
+    params: [
+      { key: 'lidOffset', label: 'Lift Pit Cover', type: 'range', min: 0, max: 300, step: 25, default: 0, unit: 'mm' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const lidOffset = Number(params.lidOffset || 0);
+      const xBlock = -275;
+      const xPit = 275;
+
+      // 600×600×760mm Grade 20/20 foundation block
+      createBoxMm(group, 600, 760, 600, mats.concreteExposed, {
+        x: mm(xBlock),
+        y: mm(-380),
+        name: 't125b_foundation_block',
+        label: '600×600×760mm Controller Foundation Block',
+      });
+
+      // Ø168 × 1626mm controller pole (760mm embedded + 866mm above G.L.)
+      createHollowPipeMm(group, 154, 168, 1626, mats.galvanizedSteel, {
+        x: mm(xBlock + 70),
+        y: mm(-760 + 813),
+        rx: Math.PI / 2,
+        name: 't125b_controller_pole',
+        label: 'Ø168×1626mm T125B Controller Pole',
+      });
+      // Cable opening collar facing earth pit
+      createBoxMm(group, 80, 304, 102, mats.darkSteel, {
+        x: mm(xBlock + 170),
+        y: mm(-254),
+        name: 't125b_cable_opening',
+        label: '304×102 Cable Entry Opening',
+      });
+
+      // Abutting 500×400 outer / 300×200 internal earth & drawpit (H 2165B / H 2166B recessed flush at y=0)
+      createHollowRingMm(group, 500, 400, 408, 308, 78, mats.concreteExposed, {
+        x: mm(xPit),
+        y: mm(-39),
+        name: 'earth_pit_wall_recess',
+        label: 'Concrete Earth Pit Recessed Collar (flush at y=0)',
+      });
+      createHollowRingMm(group, 500, 400, 300, 200, 300, mats.concreteExposed, {
+        x: mm(xPit),
+        y: mm(-228),
+        name: 'earth_pit_walls',
+        label: 'Concrete Earth Pit Walls (H 2165B)',
+      });
+      createSlabWithHoleMm(group, 500, 400, 50, 50, mats.concreteExposed, {
+        x: mm(xPit),
+        y: mm(-403),
+        name: 'earth_pit_base',
+        label: '50mm Base Slab (Ø50 drain hole)',
+      });
+      buildPressedAngleCoverAssembly(group, mats, {
+        clearW: 300,
+        clearD: 200,
+        frameH: 78,
+        coverH: 75,
+        labelText: 'E&M',
+        topY: 0,
+        lidOffsetMm: lidOffset,
+        x: mm(xPit),
+      });
+
+      // Ø100 Telecom duct (+X), twin Ø100 Power ducts (+Z), Ø100 Aspect duct (-Z)
+      createHollowPipeMm(group, 100, 110, 400, mats.pvcDuct, {
+        x: mm(xPit + 350),
+        y: mm(-250),
+        ry: Math.PI / 2,
+        name: 'telecom_duct_100',
+        label: 'Ø100 Telecom Duct to ATC Drawpit',
+      });
+      for (const px of [-60, 60]) {
+        createHollowPipeMm(group, 100, 110, 360, mats.pvcDuct, {
+          x: mm(xPit + px),
+          y: mm(-280),
+          z: mm(300),
+          name: 'power_duct_100',
+          label: 'Ø100 Power Cable Duct',
+        });
+      }
+      createHollowPipeMm(group, 100, 110, 360, mats.pvcDuct, {
+        x: mm(xPit),
+        y: mm(-280),
+        z: mm(-300),
+        name: 'aspect_duct_100',
+        label: 'Ø100 Aspect Cable Duct',
+      });
+
+      return {
+        group,
+        dimensionsMm: { length: 1400, width: 960, height: 1626 + lidOffset },
+        summary: 'T125B Base (600×600×760) + Ø168×1626 pole + H 2165B/2166B earth pit',
+      };
+    },
+  },
+
+  {
+    id: 'h2150b',
+    drawingNo: 'H 2150B / H 2151A',
+    title: 'Emergency Telephone Mounting (Roadside Civil & Post)',
+    category: 'Roadside Infrastructure & Pits',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2150b.pdf',
+    description: 'Roadside emergency telephone mounting post and drawpit per H 2150B / H 2151A: Ø50mm 6 SWG G.I. mounting tube (1350mm high, R200 bend), 800×800 concrete drawpit (600×600 internal, A393 mesh, Ø38 drain), 2× 650×325×75 precast "TCS" covers, and Ø100 ducts. Telephone set omitted ("supplied & installed by DEMS").',
+    specs: {
+      steel: 'Ø50 Ext. Dia. 6 SWG G.I. Tube + A393 Wall Mesh + Cover Rebars (Ø10/Ø8)',
+      concrete: 'Grade 20/20 Drawpit (800×800 outer, 100mm base, 75mm blinding); Precast "TCS" Covers',
+      finish: 'Galvanized Tube; Engraved "TCS" Lettering (80–100mm H)',
+      notes: 'Emergency telephone set itself is by DEMS and omitted per drawing.',
+    },
+    params: [
+      { key: 'lidOffset', label: 'Lift TCS Covers', type: 'range', min: 0, max: 350, step: 25, default: 0, unit: 'mm' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const lidOffset = Number(params.lidOffset || 0);
+      const pitDepth = 550;
+
+      // 800×800 outer, 600×600 internal concrete drawpit (100mm walls)
+      createHollowRingMm(group, 800, 800, 600, 600, pitDepth, mats.concreteExposed, {
+        y: mm(-75 - pitDepth / 2),
+        name: 'et_pit_walls',
+        label: 'Grade 20/20 Drawpit Walls (800×800 outer)',
+      });
+      createSlabWithHoleMm(group, 800, 800, 100, 38, mats.concreteExposed, {
+        y: mm(-75 - pitDepth - 50),
+        name: 'et_pit_base',
+        label: '100mm Base Slab (Ø38 PVC drain)',
+      });
+      createBoxMm(group, 800, 75, 800, mats.mortarBed, {
+        y: mm(-75 - pitDepth - 100 - 37.5),
+        name: 'et_blinding',
+        label: '75mm Blinding Layer',
+      });
+
+      // Twin 650×325×75 precast concrete "TCS" covers (H 2151A) recessed flush at y=0
+      for (const s of [-1, 1]) {
+        const g = new THREE.Group();
+        g.position.set(0, mm(-37.5 + lidOffset), mm(s * 164));
+        createBoxMm(g, 650, 75, 322, mats.concreteExposed, {
+          name: 'tcs_precast_cover',
+          label: '650×325×75 Precast Concrete "TCS" Cover (H 2151A)',
+        });
+        createLabelPlateMm(g, 'TCS', 220, 90, 37.5, {
+          bgHex: '#b4b8b5',
+          fgHex: '#25292d',
+          borderHex: '#8d918e',
+          matFallback: mats.concreteExposed,
+        });
+        group.add(g);
+      }
+
+      // Ø50 ext. dia. 6 SWG G.I. mounting tube rising 1350mm above verge, bending R200 into pit
+      const curve = new THREE.CurvePath();
+      curve.add(new THREE.LineCurve3(new THREE.Vector3(mm(-800), mm(1350), 0), new THREE.Vector3(mm(-800), mm(-225), 0)));
+      curve.add(new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(mm(-800), mm(-225), 0),
+        new THREE.Vector3(mm(-800), mm(-425), 0),
+        new THREE.Vector3(mm(-600), mm(-425), 0)
+      ));
+      curve.add(new THREE.LineCurve3(new THREE.Vector3(mm(-600), mm(-425), 0), new THREE.Vector3(mm(-300), mm(-425), 0)));
+      addMesh(group, new THREE.TubeGeometry(curve, 48, mm(25), 16, false), mats.galvanizedSteel, {
+        name: 'et_mounting_tube',
+        label: 'Ø50 6 SWG G.I. Mounting Tube (1350mm H, R200 bend)',
+      });
+      createCylMm(group, 42, 42, 18, mats.galvanizedSteel, {
+        x: mm(-800),
+        y: mm(-100),
+        name: 'et_flange_joint',
+        label: 'Provisional Flange Joint',
+      }, 16);
+
+      // Twin Ø100 cross-road G.I. pipes (-X) & twin Ø100 PVC surveillance ducts (+Z)
+      for (const dz of [-140, 140]) {
+        createHollowPipeMm(group, 100, 110, 500, mats.galvanizedSteel, {
+          x: mm(-600),
+          y: mm(-520),
+          z: mm(dz),
+          ry: Math.PI / 2,
+          name: 'cross_road_pipe_100',
+          label: 'Ø100 I.D. G.I. Cross-Road Pipe',
+        });
+      }
+      for (const dx of [-140, 140]) {
+        createHollowPipeMm(group, 100, 110, 350, mats.pvcDuct, {
+          x: mm(dx),
+          y: mm(-520),
+          z: mm(525),
+          name: 'et_pvc_duct_100',
+          label: 'Ø100 I.D. PVC Telecom/Surveillance Duct',
+        });
+      }
+
+      return {
+        group,
+        dimensionsMm: { length: 1450, width: 1100, height: 2150 + lidOffset },
+        summary: 'H 2150B/2151A Roadside ET Post & Pit (DEMS telephone set omitted)',
+      };
+    },
+  },
+
+  {
+    id: 'h2163b',
+    drawingNo: 'H 2163B / H 2164C',
+    title: 'Traffic Controller Plinth (Type C 2000/3000 & Delta 4)',
+    category: 'Roadside Infrastructure & Pits',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2164c.pdf',
+    description: 'Concrete controller plinth civil details omitting the controller cabinet ("iron root" internal dimensions approx. 610×400mm): Type C 2000/C 3000 (H 2163B, 150mm plinth) or Type Delta 4 (H 2164C, 200mm chamfered plinth), with UPVC cable/power/earth ducts and Ø50 drain holes.',
+    specs: {
+      steel: 'UPVC Ø100 & Ø50 Ducts (Draw wire omitted)',
+      concrete: 'Grade 20/20 Plinth (810×600 or 900×600 outer, 450mm min embedment)',
+      finish: 'As-cast concrete w/ 25×45° chamfer (Delta 4)',
+      notes: 'Traffic controller cabinet/iron root is supplied by others and omitted per H 2163B/2164C.',
+    },
+    params: [
+      { key: 'variant', label: 'Controller Plinth Type', type: 'select', options: [{ value: 'delta4', label: 'Type Delta 4 (H 2164C — 900×600, 200mm H)' }, { value: 'typeC', label: 'Type C 2000/3000 (H 2163B — 810×600, 150mm H)' }], default: 'delta4' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const isDelta = params.variant !== 'typeC';
+      const innerW = 610;
+      const innerD = 400;
+      const wallT = isDelta ? 145 : 100;
+      const outerW = innerW + 2 * wallT; // 900 (Delta 4) or 810 (Type C)
+      const outerD = innerD + 200; // 600
+      const aboveH = isDelta ? 200 : 150;
+      const belowH = 450;
+
+      createHollowRingMm(group, outerW, outerD, innerW, innerD, aboveH + belowH, mats.concreteExposed, {
+        y: mm((aboveH - belowH) / 2),
+        name: 'controller_plinth_walls',
+        label: `Concrete Controller Plinth (${outerW}×${outerD}, +${aboveH}mm above G.L.)`,
+      });
+      createSlabWithHoleMm(group, outerW, outerD, 100, 50, mats.concreteExposed, {
+        y: mm(-belowH - 50),
+        name: 'controller_plinth_base',
+        label: '100mm Base Slab (Ø50 drain hole)',
+      });
+
+      // UPVC cable ducts exiting along ±X and +Z
+      const ductCount = isDelta ? 5 : 6;
+      for (let i = 0; i < ductCount; i++) {
+        const s = i % 2 === 0 ? 1 : -1;
+        const zOff = (Math.floor(i / 2) - 1) * 110;
+        createHollowPipeMm(group, 100, 110, 300, mats.pvcDuct, {
+          x: mm(s * (outerW / 2 + 75)),
+          y: mm(-280),
+          z: mm(zOff),
+          ry: Math.PI / 2,
+          name: 'plinth_duct_100',
+          label: 'Ø100 UPVC Cable Duct',
+        });
+      }
+      // Power (Ø100) + earth (Ø50) ducts along +Z
+      createHollowPipeMm(group, 100, 110, 300, mats.pvcDuct, {
+        x: mm(110),
+        y: mm(-280),
+        z: mm(outerD / 2 + 75),
+        name: 'plinth_power_duct',
+        label: 'Ø100 UPVC Power Cable Duct',
+      });
+      createHollowPipeMm(group, 46, 50, 300, mats.pvcDuct, {
+        x: mm(-110),
+        y: mm(-280),
+        z: mm(outerD / 2 + 75),
+        name: 'plinth_earth_duct',
+        label: 'Ø50 UPVC Earthing Duct to Earth Pit',
+      });
+
+      return {
+        group,
+        dimensionsMm: { length: outerW + 450, width: outerD + 300, height: aboveH + belowH + 100 },
+        summary: `${isDelta ? 'Delta 4 (H 2164C)' : 'Type C (H 2163B)'} · ${outerW}×${outerD} plinth (cabinet omitted)`,
+      };
+    },
+  },
+
+  {
+    id: 'h2145c',
+    drawingNo: 'H 2145C',
+    title: 'Posting Box & Second Pouch Box Foundation',
+    category: 'Roadside Infrastructure & Pits',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2145c.pdf',
+    description: 'Concrete foundation block (750×750mm Grade 20/20) for Hongkong Post posting boxes and second pouch boxes per H 2145C. Upper box body is omitted (refer to H 4118).',
+    specs: {
+      steel: 'Embedded base plate & pedestal column stub (ref.)',
+      concrete: 'Grade 20/20 Concrete (750×750, L=1000mm or 900mm)',
+      finish: 'Compacted soil surround; lower footing for block-paved footpaths',
+      notes: 'H=350 (Large AA), H=500 (Small AA), H=430 (Second Pouch Box); box top at 1500mm.',
+    },
+    params: [
+      { key: 'boxType', label: 'Box Type (Notes 2 & 3)', type: 'select', options: [{ value: 'large', label: 'Large AA / Large Letter Box (L=1000, H=350)' }, { value: 'small', label: 'Small AA Posting Box (L=1000, H=500)' }, { value: 'pouch', label: 'Second Pouch Box (L=900, H=430)' }], default: 'large' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const map = { large: [1000, 350], small: [1000, 500], pouch: [900, 430] };
+      const [L, H] = map[params.boxType] || [1000, 350];
+
+      createBoxMm(group, 750, L, 750, mats.concreteExposed, {
+        y: mm(-L / 2),
+        name: 'posting_box_footing',
+        label: `750×750×${L}mm Grade 20/20 Foundation`,
+      });
+      createBoxMm(group, 360, 20, 360, mats.galvanizedSteel, {
+        y: mm(-810),
+        name: 'posting_box_base_plate',
+        label: 'Embedded Steel Base Flange (-800mm)',
+      });
+      createCylMm(group, 110, 110, H + 800, mats.paintedGreen, {
+        y: mm((H - 800) / 2),
+        name: 'posting_box_pedestal',
+        label: `Pedestal Column Stub (H=${H}mm above G.L.)`,
+      }, 24);
+
+      return {
+        group,
+        dimensionsMm: { length: 750, width: 750, height: L + H },
+        summary: `H 2145C Foundation · 750×750×${L}mm · Pedestal H=${H}mm (box body omitted)`,
+      };
+    },
+  },
 ];

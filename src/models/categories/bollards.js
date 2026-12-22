@@ -1129,4 +1129,162 @@ export const BOLLARD_MODELS = [
       };
     },
   },
+
+  {
+    id: 'h2139b',
+    drawingNo: 'H 2139B',
+    title: 'Bollard and Rail (Concrete Ø300)',
+    category: 'Bollards & Roadside Markers',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2139b.pdf',
+    description: 'Precast reinforced concrete bollard (Ø300mm, 900mm above G.L.) with 25×25mm upper recess, twin 120mm visibility bands (H 2179B), 600×600×600mm footing, and optional Ø150mm galvanized steel or rough-hewn timber rail at 3000mm c/c.',
+    specs: {
+      steel: '4T10 Main Bars + Ø8 Helical Binding; Optional Ø150×8 GMS Tube Rail',
+      concrete: 'Precast Ø300 Exposed Aggregate/Applied Finish; 600×600×600 Footing',
+      finish: 'Exposed Aggregate Concrete + 2 × 120mm Visibility Bands',
+      notes: 'Rail provision became optional per Rev B (Oct 2016); Ø150 rough-hewn timber rail alternative.',
+    },
+    params: [
+      { key: 'count', label: 'Number of Bollards', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'nos.' },
+      { key: 'railType', label: 'Optional Rail (3000mm c/c)', type: 'select', options: [{ value: 'steel', label: 'Ø150×8 Galv. Mild Steel Tube' }, { value: 'timber', label: 'Ø150 Rough-Hewn Timber Rail' }, { value: 'none', label: 'No Rail (Bollards Only)' }], default: 'steel' },
+      { key: 'showBands', label: 'Visibility Bands (2×120mm)', type: 'toggle', default: true },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const count = Number(params.count);
+      const spacing = 3000;
+      const totalSpan = (count - 1) * spacing;
+      const startX = -totalSpan / 2;
+      const timberMat = new THREE.MeshStandardMaterial({
+        color: 0x7c5a38,
+        roughness: 0.88,
+        metalness: 0.02,
+        userData: { materialLabel: 'Ø150 Rough-Hewn Timber Rail' },
+      });
+
+      for (let i = 0; i < count; i++) {
+        const px = mm(startX + i * spacing);
+        const bg = new THREE.Group();
+        bg.position.x = px;
+
+        // Lower shaft: y = -500..750mm (Ø300mm precast concrete)
+        createCylMm(bg, 150, 150, 1250, mats.concreteExposed, {
+          y: mm(125),
+          name: 'concrete_bollard_shaft',
+          label: 'Ø300 Precast Concrete Bollard Shaft',
+        }, 28);
+        // 25×25mm recessed neck (Ø250mm, y = 750..775mm)
+        createCylMm(bg, 125, 125, 25, mats.concreteExposed, {
+          y: mm(762.5),
+          name: 'bollard_recess',
+          label: '25×25mm Decorative Recess',
+        }, 28);
+        // Top cap drum (Ø300mm, y = 775..900mm)
+        createCylMm(bg, 150, 150, 125, mats.concreteExposed, {
+          y: mm(837.5),
+          name: 'bollard_cap',
+          label: 'Ø300 Precast Bollard Crown',
+        }, 28);
+
+        if (params.showBands) {
+          createVisibilityBandMm(bg, 152, 120, mm(840), mats, true);
+          createVisibilityBandMm(bg, 152, 120, mm(60), mats, true);
+        }
+
+        // 600×600×600 concrete footing (slightly tapered concrete footing block)
+        createConcreteFootingMm(bg, 600, 600, 600, null, mats);
+        group.add(bg);
+      }
+
+      if (count >= 2 && params.railType !== 'none') {
+        const rMat = params.railType === 'timber' ? timberMat : mats.galvanizedSteel;
+        const rLbl = params.railType === 'timber' ? 'Ø150 Rough-Hewn Timber Rail' : 'Ø150×8 Galv. Mild Steel Tube Rail';
+        createCylMm(group, 75, 75, totalSpan, rMat, {
+          y: mm(500),
+          rz: Math.PI / 2,
+          name: 'bollard_rail',
+          label: rLbl,
+        }, 24);
+      }
+
+      return {
+        group,
+        dimensionsMm: { length: totalSpan + 600, width: 600, height: 900 },
+        summary: `${count} × Ø300 Concrete Bollard(s) @ 3000mm c/c · ${params.railType === 'none' ? 'No rail' : params.railType === 'timber' ? 'Ø150 Timber rail' : 'Ø150×8 Steel rail'}`,
+      };
+    },
+  },
+
+  {
+    id: 'h2278a',
+    drawingNo: 'H 2278A',
+    title: 'Type 1 Bollard Without Chains — For Guidance Purpose',
+    category: 'Bollards & Roadside Markers',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2278a.pdf',
+    description: 'Ø100×6mm GMS guidance bollard (900mm above G.L., 130R dome cap) with Detail X recessed Ø82mm neck collar, 10mm flat ring, 5mm welded end plates, and 150×150×6 base plate in a 300×300×300 concrete footing.',
+    specs: {
+      steel: 'Grade S275 (BS EN 10025-2) Ø100×6 GMS + Ø82×5 CHS Neck + 10mm Ring',
+      concrete: 'Grade 20/20 (300×300×300mm footing, 150×150×6 base plate)',
+      finish: 'Painted GMS (colour per designer/TD; visibility band if matching paving)',
+      notes: 'Max. 2000mm c/c (footway >2m) or max. 2500mm c/c (footway <2m).',
+    },
+    params: [
+      { key: 'count', label: 'Number of Bollards', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'nos.' },
+      { key: 'spacing', label: 'Spacing (Max 2000 / 2500)', type: 'select', options: [{ value: 2000, label: '2000 mm (Footway > 2m)' }, { value: 2500, label: '2500 mm (Footway < 2m)' }], default: 2000 },
+      { key: 'finish', label: 'Colour Finish (Note 6)', type: 'select', options: [{ value: 'grey', label: 'Grey (BS 18B19)' }, { value: 'charcoal', label: 'Charcoal (RAL 7021)' }, { value: 'black', label: 'Black (RAL 9017)' }, { value: 'yellow', label: 'Yellow (RAL 1036)' }, { value: 'galv', label: 'Hot-Dip Galvanized' }], default: 'grey' },
+    ],
+    build(params, mats) {
+      const group = new THREE.Group();
+      const count = Number(params.count);
+      const spacing = Number(params.spacing);
+      const totalSpan = (count - 1) * spacing;
+      const startX = -totalSpan / 2;
+      const mat = getFinishMat(mats, params.finish);
+
+      for (let i = 0; i < count; i++) {
+        const bg = new THREE.Group();
+        bg.position.x = mm(startX + i * spacing);
+
+        // Main shaft (-200..824mm, Ø100×6mm GMS)
+        createCylMm(bg, 50, 50, 1024, mat, {
+          y: mm(312),
+          name: 'bollard_shaft',
+          label: 'Ø100×6 GMS Bollard Shaft',
+        }, 24);
+        // 10mm flat ring (824..834mm)
+        createCylMm(bg, 50, 50, 10, mat, {
+          y: mm(829),
+          name: 'flat_ring',
+          label: '10 thk. GMS Flat Ring',
+        }, 24);
+        // Recessed Ø82×5 CHS neck (834..870mm)
+        createCylMm(bg, 41, 41, 36, mat, {
+          y: mm(852),
+          name: 'bollard_neck',
+          label: "Ø82×5 GMS Neck (Detail 'X')",
+        }, 24);
+        // Upper head drum (870..890mm) + R130 dome cap (~10mm rise to 900mm)
+        const domeH = 130 - Math.sqrt(130 * 130 - 50 * 50); // ~10.0mm
+        const headTop = 900 - domeH;
+        createCylMm(bg, 50, 50, headTop - 870, mat, {
+          y: mm((870 + headTop) / 2),
+          name: 'bollard_head',
+          label: 'Ø100×6 GMS Upper Head',
+        }, 24);
+        createDomeCapMm(bg, 130, 50, mat, {
+          y: mm(headTop),
+          name: 'bollard_dome',
+          label: '130R Dome-Shape Metal Cap',
+        });
+
+        createConcreteFootingMm(bg, 300, 300, 300, { w: 150, h: 6, d: 150, yOffsetFromBottom: 100 }, mats);
+        group.add(bg);
+      }
+
+      return {
+        group,
+        dimensionsMm: { length: totalSpan + 300, width: 300, height: 900 },
+        summary: `${count} × Type 1 Bollard (no chains, H 2278A) @ ${spacing}mm c/c · 900mm H`,
+      };
+    },
+  },
 ];

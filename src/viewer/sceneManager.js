@@ -5,6 +5,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
 import { createMaterialLibrary } from '../models/materials.js';
+import { buildH1101FCrossSection } from '../models/categories/section1Roads.js';
 
 export class HyDSceneManager {
   constructor(container, callbacks = {}) {
@@ -55,6 +56,7 @@ export class HyDSceneManager {
     this.showWireframe = false;
     this.showBBox = false;
     this.showRoadside = false;
+    this.activeModelHasOwnPavement = false;
     this.concreteOpacityPct = 100;
 
     this._setupLights();
@@ -105,23 +107,29 @@ export class HyDSceneManager {
     this.shadowFloor.renderOrder = 1;
     this.scene.add(this.shadowFloor);
 
-    // Optional Hong Kong Roadside Context (footpath + granite kerb + carriageway)
+    // Optional Hong Kong Roadside Context — Standard H 1101F Bituminous Pavement + H 1118A Type K1 Kerb + H 1103G Footway
     this.roadsideGroup = new THREE.Group();
-    const footpath = new THREE.Mesh(new THREE.BoxGeometry(10, 0.09, 3.2), this.mats.blockPaving);
-    footpath.position.set(0, -0.045, -1.352);
-    footpath.receiveShadow = true;
-    this.roadsideGroup.add(footpath);
-
-    const kerb = new THREE.Mesh(new THREE.BoxGeometry(10, 0.16, 0.16), this.mats.concreteExposed);
-    kerb.position.set(0, -0.075, 0.33);
-    kerb.receiveShadow = true;
-    kerb.castShadow = true;
-    this.roadsideGroup.add(kerb);
-
-    const road = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 4.5), this.mats.asphalt);
-    road.position.set(0, -0.175, 2.55);
-    road.receiveShadow = true;
-    this.roadsideGroup.add(road);
+    buildH1101FCrossSection(this.roadsideGroup, this.mats, {
+      lengthMm: 10000,
+      roadWidthMm: 4500,
+      footwayWidthMm: 3237,
+      wearingMm: 40,       // WC20 / HMSMA10
+      baseCourseMm: 65,    // H 1101F
+      roadBaseMm: 175,     // 40 + 65 + 175 = 280mm min (standard road, H 1101F)
+      subBaseMm: 150,      // Granular sub-base carried under kerb foundation (Note 3)
+      kerbCount: 10,
+      kerbUnitLenMm: 1000,
+      kerbBackZMm: 285,    // Front face sits cleanly at z = +0.410 m
+      roadTopYMm: -125,    // Exact 125mm exposed K1 kerb upstand above finished road
+      includeFootway: true,
+      includeSubgrade: false,
+      includeKerbs: true,
+    });
+    this.roadsideGroup.traverse((o) => {
+      if (o.isMesh && (o.name === 'footway_paving' || o.name === 'wearing_course')) {
+        o.receiveShadow = true;
+      }
+    });
 
     // Double yellow road marking edge line (clear of roadside barrier toe)
     const roadLineMat = new THREE.MeshStandardMaterial({
@@ -416,6 +424,9 @@ export class HyDSceneManager {
       this.roadLine.position.z = 0.92;
     }
 
+    this.activeModelHasOwnPavement = Boolean(modelDef.hasOwnPavement);
+    this._syncGroundVisibility();
+
     this.applyVisibilityFlags();
     this.setConcreteOpacity(this.concreteOpacityPct);
 
@@ -471,11 +482,21 @@ export class HyDSceneManager {
     if (this.bboxHelper) this.bboxHelper.visible = visible;
   }
 
+  _syncGroundVisibility() {
+    if (this.activeModelHasOwnPavement) {
+      this.roadsideGroup.visible = false;
+      this.grid.visible = false;
+      this.shadowFloor.visible = false;
+    } else {
+      this.roadsideGroup.visible = this.showRoadside;
+      this.grid.visible = !this.showRoadside;
+      this.shadowFloor.visible = !this.showRoadside;
+    }
+  }
+
   setRoadsideVisible(visible) {
     this.showRoadside = visible;
-    this.roadsideGroup.visible = visible;
-    this.grid.visible = !visible;
-    this.shadowFloor.visible = !visible;
+    this._syncGroundVisibility();
   }
 
   setConcreteOpacity(pct) {
