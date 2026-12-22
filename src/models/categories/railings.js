@@ -1677,21 +1677,21 @@ export const RAILING_MODELS = [
 
   {
     id: 'h2297',
-    drawingNo: 'H 2297',
+    drawingNo: 'H 2297 / H 2298 / H 2299',
     title: 'Type 13 Railing (High Visibility Panel)',
     category: 'Pedestrian & Control Railings',
     pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2297.pdf',
-    description: 'High-visibility staggered pedestrian railing with 35mm Ø stainless steel top handrail, RAL 9017 black posts, and RAL 1036 powder-coated horizontal rails.',
+    description: 'High-visibility pedestrian control railing (H 2297 / H 2298 / H 2299) featuring twin-flange 80×20 GMS posts (140mm overall width) with Ø85mm circular void head plate and 150×90 crowned cap (RAL 9017 black), U-bracket M12 bolt connections, 4 horizontal 40×15 GMS flats (no vertical pickets for clear sightlines, RAL 1036 gold/yellow), and panel-span Ø35×3 mill-finish S.S. top handrail w/ neoprene sleeves.',
     specs: {
-      steel: 'GMS Flats (80×20, 50×20, 40×15) + Ø35×3 S.S. Top Rail',
-      concrete: 'Grade 20/20 (350×350×450mm footing)',
-      finish: 'Hot-dip galvanized + Powdercoat RAL 9017 / RAL 1036; S.S. Mill Finish',
-      notes: '1100mm above ground; 1500mm intermediate panel + optional 600mm end panel.',
+      steel: 'Twin 80×20 GMS Post Flanges + 50×20/80×20 Ties + 5mm Ø85-Hole Plate + 40×15 Panel Frame & 4 Rails + Ø35×3 S.S. Handrail',
+      concrete: 'Grade 20/20 (350×350×450mm footing, 250×250×10 base plate @ 50mm above bottom)',
+      finish: 'HDG + Powdercoat RAL 9017 Black (posts) / RAL 1036 Gold-Yellow (panels); S.S. Mill Finish; Neoprene Sleeves',
+      notes: '1100mm height; 1500mm intermediate panel (1280mm outer panel width, 110mm to post CL) + optional 600mm end panel (380mm outer width). Vertical clear gaps: 100 | 15 | 270 | 15 | 265 | 15 | 270 | 15 | 100 | 35.',
     },
     params: [
       { key: 'bays', label: 'Intermediate Panels (1500mm)', type: 'range', min: 1, max: 4, step: 1, default: 2, unit: 'panels' },
       { key: 'includeEndPanel', label: 'Include 600mm End Panel', type: 'toggle', default: true },
-      { key: 'railColor', label: 'Horizontal Rail Colour', type: 'select', options: [{ value: 'yellow', label: 'RAL 1036 Gold/Yellow (Standard)' }, { value: 'black', label: 'RAL 9017 Black' }], default: 'yellow' },
+      { key: 'railColor', label: 'Panel Colour', type: 'select', options: [{ value: 'yellow', label: 'RAL 1036 Gold/Yellow (Standard)' }, { value: 'black', label: 'RAL 9017 Black' }], default: 'yellow' },
     ],
     build(params, mats) {
       const group = new THREE.Group();
@@ -1703,69 +1703,192 @@ export const RAILING_MODELS = [
       const totalL = panelLens.reduce((a, b) => a + b, 0);
       const startX = -totalL / 2;
       const railMat = params.railColor === 'yellow' ? mats.paintedYellow : mats.paintedBlack;
+      const neopreneMat = new THREE.MeshStandardMaterial({
+        color: 0x1a1d22,
+        roughness: 0.85,
+        metalness: 0.05,
+        userData: { materialLabel: 'Neoprene Sleeve (H 2299 Detail Z)' },
+      });
 
+      // Shared Ø85mm circular-void post-top plate (H 2298 Detail 'Y' / H 2297 Section B-B):
+      //   100W × 110H × 5mm thk plate inside twin-flange head window (y=970..1080mm) with Ø85mm circular void centered at y=1025mm
+      const postHolePlateShape = new THREE.Shape();
+      postHolePlateShape.moveTo(mm(-50), mm(970));
+      postHolePlateShape.lineTo(mm(50), mm(970));
+      postHolePlateShape.lineTo(mm(50), mm(1080));
+      postHolePlateShape.lineTo(mm(-50), mm(1080));
+      postHolePlateShape.closePath();
+      const postTopHole = new THREE.Path();
+      postTopHole.absarc(0, mm(1025), mm(42.5), 0, Math.PI * 2, true);
+      postHolePlateShape.holes.push(postTopHole);
+      const postHolePlateGeo = new THREE.ExtrudeGeometry(postHolePlateShape, {
+        depth: mm(5),
+        bevelEnabled: false,
+        curveSegments: 36,
+      });
+      postHolePlateGeo.translate(0, 0, -mm(2.5));
+
+      // Crowned 150×90 GMS cover cap (H 2298 Detail 'Y' & H 2299 Section E-E: 5mm lip, 5mm edge + 5mm crown peaking at 1110mm)
+      const capShape = new THREE.Shape();
+      capShape.moveTo(mm(-75), mm(1100));
+      capShape.lineTo(mm(75), mm(1100));
+      capShape.lineTo(mm(75), mm(1105));
+      capShape.lineTo(0, mm(1110));
+      capShape.lineTo(mm(-75), mm(1105));
+      capShape.closePath();
+      const capGeo = new THREE.ExtrudeGeometry(capShape, { depth: mm(90), bevelEnabled: false });
+      capGeo.translate(0, 0, -mm(45));
+
+      // Twin-flange GMS Posts per H 2297 Sections A-A, B-B & H 2298 Detail 'Y' (140mm overall: 20 + 100 + 20)
       let curX = startX;
       for (let i = 0; i <= panelLens.length; i++) {
         const px = mm(curX);
-        createBoxMm(group, 20, 1450, 80, mats.paintedBlack, {
+        // Twin 80×20 vertical outer flats (20X × 80Z) at x=±60mm, running -390..1100mm (1490mm tall)
+        for (const s of [-1, 1]) {
+          createBoxMm(group, 20, 1490, 80, mats.paintedBlack, {
+            x: px + mm(s * 60),
+            y: mm((-390 + 1100) / 2),
+            name: 'post_flange',
+            label: '80×20 GMS Twin Post Flange (H 2297/2298)',
+          });
+        }
+        // Buried & lower/mid cross ties (H 2297 Section B-B: 50×20 @ 100..120, 80×20 @ 540..560, lower @ -320)
+        createBoxMm(group, 100, 20, 80, mats.paintedBlack, {
           x: px,
-          y: mm((1100 - 350) / 2),
-          name: 'post_80x20',
-          label: '80×20 GMS Outer Post',
+          y: mm(-320),
+          name: 'post_tie_buried',
+          label: '80×20 GMS Post Base Tie Plate',
         });
-        createBoxMm(group, 50, 1450, 20, mats.paintedBlack, {
+        createBoxMm(group, 100, 20, 50, mats.paintedBlack, {
           x: px,
-          y: mm((1100 - 350) / 2),
-          name: 'post_50x20',
-          label: '50×20 GMS Web Post',
+          y: mm(110),
+          name: 'post_tie_bot',
+          label: '50×20 GMS Post Lower Tie (100–120mm, H 2297)',
         });
+        createBoxMm(group, 100, 20, 80, mats.paintedBlack, {
+          x: px,
+          y: mm(550),
+          name: 'post_tie_mid',
+          label: '80×20 GMS Post Mid Tie (540–560mm, H 2297)',
+        });
+        // Post head framing (H 2298 Detail 'Y', 150mm window y=950..1100mm)
+        createBoxMm(group, 100, 20, 50, mats.paintedBlack, {
+          x: px,
+          y: mm(960),
+          name: 'post_head_bot_tie',
+          label: '50×20 GMS Post Head Lower Tie (950–970mm)',
+        });
+        createBoxMm(group, 100, 20, 80, mats.paintedBlack, {
+          x: px,
+          y: mm(1090),
+          name: 'post_head_top_tie',
+          label: '80×20 GMS Post Head Upper Tie (1080–1100mm)',
+        });
+        // 5mm steel plate w/ Ø85mm circular void through-hole
+        addMesh(group, postHolePlateGeo, mats.paintedBlack, {
+          x: px,
+          y: 0,
+          name: 'post_top_hole_plate',
+          label: '5mm Post Head Plate w/ Ø85mm Circular Void (H 2298)',
+          dimsMm: '100 × 110 × 5 mm · Ø85 mm void at y=1025 mm',
+        });
+        // 150×90 crowned GMS cover cap
+        addMesh(group, capGeo, mats.paintedBlack, {
+          x: px,
+          y: 0,
+          name: 'post_top_cap',
+          label: '150×90 Crowned GMS Cover Cap (H 2298/2299)',
+        });
+
+        // H 2298 Detail 'Y' U-bracket + M12 bolt connections (spanning 40mm gap ±70..±110mm to panel side stiles)
+        for (const sideDir of [-1, 1]) {
+          if (sideDir === -1 && i === 0) continue;
+          if (sideDir === 1 && i === panelLens.length) continue;
+          const bx = px + mm(sideDir * 90);
+          // View '1' lower U-bracket (35H × 80Z, 5mm thk) @ y=117.5mm
+          createBoxMm(group, 40, 35, 5, mats.paintedBlack, { x: bx, y: mm(117.5), z: mm(37.5), name: 'u_bracket_low_f', label: "5mm U-Shape Bracket (View '1', H 2298)" });
+          createBoxMm(group, 40, 35, 5, mats.paintedBlack, { x: bx, y: mm(117.5), z: mm(-37.5), name: 'u_bracket_low_b', label: "5mm U-Shape Bracket (View '1', H 2298)" });
+          // View '2' upper & mid U-brackets (40H × 40Z, 3mm thk) @ y=550mm & y=970mm
+          for (const by of [550, 970]) {
+            createBoxMm(group, 40, 40, 3, mats.paintedBlack, { x: bx, y: mm(by), z: mm(21.5), name: 'u_bracket_f', label: "3mm U-Shape Bracket (View '2', H 2298)" });
+            createBoxMm(group, 40, 40, 3, mats.paintedBlack, { x: bx, y: mm(by), z: mm(-21.5), name: 'u_bracket_b', label: "3mm U-Shape Bracket (View '2', H 2298)" });
+            // M12 hex bolt (20mm from post flange face)
+            createCylMm(group, 6, 6, 56, mats.galvanizedSteel, {
+              x: px + mm(sideDir * 90),
+              y: mm(by),
+              rx: Math.PI / 2,
+              name: 'm12_bolt',
+              label: 'M12 Bolt (H 2298 Detail Y)',
+            }, 6);
+          }
+          createCylMm(group, 6, 6, 88, mats.galvanizedSteel, {
+            x: px + mm(sideDir * 90),
+            y: mm(117.5),
+            rx: Math.PI / 2,
+            name: 'm12_bolt',
+            label: 'M12 Bolt (H 2298 Detail Y)',
+          }, 6);
+        }
+
         createConcreteFootingMm(group, 350, 350, 450, { w: 250, h: 10, d: 250, yOffsetFromBottom: 50 }, mats, { x: px, z: 0 });
         if (i < panelLens.length) curX += panelLens[i];
       }
 
-      createCylMm(group, 17.5, 17.5, totalL + 80, mats.stainlessSteel, {
-        x: 0,
-        y: mm(1100 - 17.5),
-        rz: Math.PI / 2,
-        name: 'ss_handrail',
-        label: 'Ø35×3 S.S. Top Handrail',
-        materialName: 'Stainless Steel Hollow Section (Mill Finish)',
-      }, 20);
-
+      // Panels per H 2297 Plan (1280mm outer width for 1500mm bay; 380mm outer width for 600mm end panel)
+      // Vertical chain: 100 | 15 | 270 | 15 | 265 | 15 | 270 | 15 | 100 | 35 = 1100mm (NO vertical infill pickets!)
       curX = startX;
       for (let i = 0; i < panelLens.length; i++) {
         const len = panelLens[i];
-        const innerL = len - 150;
+        const outerPanelW = len - 220; // 1280mm (intermediate) or 380mm (end panel) per H 2297 Plan
+        const innerSpan = outerPanelW - 30; // 1250mm or 350mm clear between 15mm-thick side stiles
         const cx = mm(curX + len / 2);
 
-        for (const ry of [107.5, 392.5, 672.5, 957.5]) {
-          createBoxMm(group, innerL + 60, 15, 40, railMat, {
+        // Panel-span Ø35×3 S.S. Top Handrail (y=1065..1100mm) — stops at side stiles, does NOT extend into post!
+        createCylMm(group, 17.5, 17.5, innerSpan, mats.stainlessSteel, {
+          x: cx,
+          y: mm(1100 - 17.5),
+          rz: Math.PI / 2,
+          name: 'ss_handrail',
+          label: 'Ø35×3 S.S. Top Handrail (Panel Span Only · H 2297/2299)',
+          materialName: 'Stainless Steel Hollow Section (Mill Finish)',
+        }, 20);
+
+        // Neoprene sleeve collars at both handrail-to-stile ends (H 2299 Detail 'Z' / Section G-G)
+        for (const s of [-1, 1]) {
+          createCylMm(group, 20, 20, 12, neopreneMat, {
+            x: cx + s * mm(innerSpan / 2 - 6),
+            y: mm(1100 - 17.5),
+            rz: Math.PI / 2,
+            name: 'neoprene_sleeve',
+            label: "Neoprene Sleeve (H 2299 Detail 'Z')",
+          }, 18);
+        }
+
+        // 4 × 40×15 GMS horizontal flat rails (exact H 2297 heights: 100–115, 385–400, 665–680, 950–965)
+        for (const [ry, lbl] of [
+          [107.5, '40×15 Bottom Rail (100–115mm, H 2297)'],
+          [392.5, '40×15 Lower-Mid Rail (385–400mm, H 2297)'],
+          [672.5, '40×15 Upper-Mid Rail (665–680mm, H 2297)'],
+          [957.5, '40×15 Top Rail (950–965mm, H 2297)'],
+        ]) {
+          createBoxMm(group, innerSpan, 15, 40, railMat, {
             x: cx,
             y: mm(ry),
             name: 'horiz_rail',
-            label: '40×15 GMS Horizontal Rail',
+            label: lbl,
+            dimsMm: `${innerSpan} × 40 × 15 mm`,
           });
         }
 
+        // 2 × 40×15 vertical end stiles (15X × 40Z, spanning 100..1100mm = 1000mm tall per H 2297)
         for (const s of [-1, 1]) {
-          createBoxMm(group, 15, 865, 40, railMat, {
-            x: cx + s * mm(innerL / 2 + 22),
-            y: mm(532.5),
+          createBoxMm(group, 15, 1000, 40, railMat, {
+            x: cx + s * mm(outerPanelW / 2 - 7.5),
+            y: mm(600),
             name: 'panel_stile',
-            label: '40×15 Panel End Stile',
+            label: '40×15 Panel Side Stile (100–1100mm, H 2297)',
+            dimsMm: '15 × 40 × 1000 mm',
           });
-        }
-
-        const nBars = Math.max(3, Math.floor(innerL / 135));
-        const step = innerL / (nBars + 1);
-        for (let k = 1; k <= nBars; k++) {
-          const bx = cx - mm(innerL / 2) + mm(k * step);
-          createCylMm(group, 12.5, 12.5, 850, mats.galvanizedSteel, {
-            x: bx,
-            y: mm(532.5),
-            name: 'hv_bar',
-            label: '25mm Ø Vertical Infill Bar',
-          }, 12);
         }
 
         curX += len;
@@ -1773,8 +1896,8 @@ export const RAILING_MODELS = [
 
       return {
         group,
-        dimensionsMm: { length: totalL + 90, width: 90, height: 1100 },
-        summary: `${bays}×1500mm${hasEnd ? ' + 1×600mm end' : ''} · Ø35 SS handrail + RAL ${params.railColor === 'yellow' ? '1036' : '9017'}`,
+        dimensionsMm: { length: totalL + 150, width: 90, height: 1110 },
+        summary: `${bays}×1500mm${hasEnd ? ' + 1×600mm end' : ''} · Twin-flange Ø85 void posts + 4×40×15 rails + Ø35 SS rail`,
       };
     },
   },

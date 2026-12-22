@@ -457,6 +457,47 @@ function addTaperedBandMm(group, x0, x1, zBack, zFront, yBL, yBR, yFL, yFR, bBL,
   return addMesh(group, geo, mat, { name, label, materialName });
 }
 
+// Guaranteed outward-wound triangular prism slab (thickness thkMm) with planar world UVs matching footMat
+function addTriSlabMm(group, pA, pB, pC, thkMm, mat, name, label) {
+  const ax = mm(pA[0]), ay = mm(pA[1]), az = mm(pA[2]);
+  let bx = mm(pB[0]), by = mm(pB[1]), bz = mm(pB[2]);
+  let cx = mm(pC[0]), cy = mm(pC[1]), cz = mm(pC[2]);
+  const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+  if (ny < 0) {
+    [bx, cx] = [cx, bx];
+    [by, cy] = [cy, by];
+    [bz, cz] = [cz, bz];
+  }
+  const t = mm(thkMm);
+  const top = [[ax, ay, az], [bx, by, bz], [cx, cy, cz]];
+  const bot = [[ax, ay - t, az], [bx, by - t, bz], [cx, cy - t, cz]];
+  const pos = [];
+  const idx = [];
+  const pushTri = (u, v, w) => {
+    const base = pos.length / 3;
+    pos.push(...u, ...v, ...w);
+    idx.push(base, base + 1, base + 2);
+  };
+  pushTri(top[0], top[1], top[2]);
+  pushTri(bot[0], bot[2], bot[1]);
+  for (let e = 0; e < 3; e++) {
+    const ne = (e + 1) % 3;
+    pushTri(top[e], bot[e], bot[ne]);
+    pushTri(top[e], bot[ne], top[ne]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const uvs = new Float32Array((pos.length / 3) * 2);
+  for (let i = 0; i < pos.length / 3; i++) {
+    uvs[i * 2] = pos[i * 3] / 1.2;
+    uvs[i * 2 + 1] = pos[i * 3 + 2] / 1.2;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return addMesh(group, geo, mat, { name, label });
+}
+
 // Crisp architectural grade-break / edge line segments (offset +2.5mm in Y to avoid z-fighting)
 function addGradeLinesMm(group, segments, colorHex = 0x334155, yLiftMm = 2.5) {
   const pos = [];
@@ -1201,12 +1242,12 @@ export const SECTION1_ROAD_MODELS = [
     },
     params: [
       { key: 'crossingW', label: 'Crossing Width', type: 'range', min: 2500, max: 4000, step: 250, default: 2500, unit: 'mm' },
-      { key: 'footwayD', label: 'Footway Depth', type: 'range', min: 2100, max: 3200, step: 100, default: 2200, unit: 'mm' },
+      { key: 'footwayD', label: 'Footway Depth', type: 'range', min: 2100, max: 3600, step: 100, default: 2800, unit: 'mm' },
     ],
     build(params, mats) {
       const group = new THREE.Group();
       const cw = Number(params.crossingW) || 2500;
-      const fwD = Number(params.footwayD) || 2200;
+      const fwD = Number(params.footwayD) || 2800;
       const rampW = 1650; // H 1117B
       const wingEndW = 1000;
       const totalL = cw + rampW * 2 + wingEndW * 2;
@@ -1215,6 +1256,12 @@ export const SECTION1_ROAD_MODELS = [
       const kerbTopNormal = 125; // K1 exposed above road channel
       const kerbTopDrop = 15; // H 1117B: 15mm above road channel
       const kerbEmbed = 125;
+      const fwSlope = 0.03; // 3% back-to-front crossfall on normal footway
+      const rampGrad = 1 / 12; // Fixed 1:12 pedestrian crossing ramp gradient (H 1117B)
+      // Exact intersection of 1:12 ramp (from 15mm at z=0) with 3% normal footway (from 125mm at z=0):
+      // 15 + d/12 = 125 + 0.03*d => d = 110 / (1/12 - 0.03) = 2062.5mm
+      const rampD = Math.min(fwD, Math.round((kerbTopNormal - kerbTopDrop) / (rampGrad - fwSlope)));
+      const yRampBack = kerbTopNormal + rampD * fwSlope; // Exact match with 3% footway at z = -rampD
 
       // Unified H 1101F bituminous pavement cross-section (40+65+175 + 20mm 45° mortar + 150mm 20/20 foundation + 150mm 45° ramp-down sub-base & subgrade)
       const paveInfo = buildH1101FCrossSection(group, mats, {
@@ -1256,28 +1303,68 @@ export const SECTION1_ROAD_MODELS = [
       }
       group.add(kerbGroup);
 
-      // Ramped footway slabs behind kerb (z = -fwD .. 0) — exact H 1117B Plan diagonal ridge, ZERO step along back!
-      const backY = kerbTopNormal + fwD * 0.03; // 3% back-to-front crossfall on normal footway
-      const centreBackY = backY;
+      // Ramped footway slabs behind kerb — fixed 1:12 gradient (rampD ≈ 2063mm), normal 3% footway strip continues behind!
+      const backY = kerbTopNormal + fwD * fwSlope; // 3% back-to-front crossfall at z = -fwD
       const zBackEdge = -150; // backing occupies z = -150..0, sub-base + formation fill occupy z = -fwD..-150
       const footMat = mats.blockPaving || mats.concreteExposed;
       const lerp = (a, b, t) => a + (b - a) * t;
-      const addFootwayZone = (x0, x1, yBL, yBR, yFL, yFR, mat, name, label, ridgeDiag = 'BL_FR') => {
-        // 1. Continuous footway / ramp concrete slab (z = -fwD .. 0, uniform fwSlabThk)
-        addTaperedBandMm(group, x0, x1, -fwD, 0, yBL, yBR, yFL, yFR, yBL - fwSlabThk, yBR - fwSlabThk, yFL - fwSlabThk, yFR - fwSlabThk, mat, name, label, ridgeDiag);
-        // Compute exact slab bottom heights at z = -150 (respecting top diagonal ridge!)
-        const t = Math.abs(zBackEdge) / fwD;
-        let yMidL;
-        let yMidR;
-        if (ridgeDiag === 'BR_FL') {
-          // Left wing: diagonal (x1, -fwD) -> (x0, 0) splits smoothly; interpolate each edge along Z
-          yMidL = lerp(yFL, yBL, t);
-          yMidR = lerp(yFR, yBR, t);
+      const addFootwayZone = (x0, x1, zB, zF, yBL, yBR, yFL, yFR, mat, name, label, ridgeDiag = 'BL_FR') => {
+        const spanZ = zF - zB;
+        if (spanZ <= 0) return;
+        // 1. Continuous footway / ramp concrete slab (uniform fwSlabThk)
+        addTaperedBandMm(group, x0, x1, zB, zF, yBL, yBR, yFL, yFR, yBL - fwSlabThk, yBR - fwSlabThk, yFL - fwSlabThk, yFR - fwSlabThk, mat, name, label, ridgeDiag);
+        if (zF === 0) {
+          const t = Math.abs(zBackEdge) / spanZ;
+          const yMidL = lerp(yFL, yBL, t);
+          const yMidR = lerp(yFR, yBR, t);
+          // 2. Grade 20/20 concrete kerb backing (z = -150..0, y = -145 up to slab underside — ZERO poke-through!)
+          addTaperedBandMm(
+            group, x0, x1, zBackEdge, 0,
+            yMidL - fwSlabThk, yMidR - fwSlabThk, yFL - fwSlabThk, yFR - fwSlabThk,
+            foundTopY, foundTopY, foundTopY, foundTopY,
+            backingMat, `backing_${name}`, '20/20 Concrete Backing (flush under slab, H 1101F)',
+            ridgeDiag, 'Grade 20/20 Concrete Backing (H 1101F)'
+          );
+          // 3. Footway granular sub-base (z = zB..-150, 100mm thick beneath slab)
+          addTaperedBandMm(
+            group, x0, x1, zB, zBackEdge,
+            yBL - fwSlabThk, yBR - fwSlabThk, yMidL - fwSlabThk, yMidR - fwSlabThk,
+            yBL - fwSlabThk - fwSubThk, yBR - fwSlabThk - fwSubThk, yMidL - fwSlabThk - fwSubThk, yMidR - fwSlabThk - fwSubThk,
+            pedSubBaseMat, `subbase_${name}`, 'Granular Sub-Base (100mm footway, H 1101F/1104C)',
+            ridgeDiag, 'Granular Sub-Base (RD/GN/042, H 1101F)'
+          );
+          // 4. Compacted formation fill (z = zB..-150, down to foundBotY = -295)
+          addTaperedBandMm(
+            group, x0, x1, zB, zBackEdge,
+            yBL - fwSlabThk - fwSubThk, yBR - fwSlabThk - fwSubThk, yMidL - fwSlabThk - fwSubThk, yMidR - fwSlabThk - fwSubThk,
+            foundBotY, foundBotY, foundBotY, foundBotY,
+            pedFillMat, `fill_${name}`, 'Compacted Formation Fill beneath Footway (H 1101F)',
+            ridgeDiag, 'Compacted Formation / Subgrade (H 1101F)'
+          );
         } else {
-          yMidL = lerp(yFL, yBL, t);
-          yMidR = lerp(yFR, yBR, t);
+          // Rear normal 3% footway strip strictly behind z = -rampD (no kerb backing overlap)
+          addTaperedBandMm(
+            group, x0, x1, zB, zF,
+            yBL - fwSlabThk, yBR - fwSlabThk, yFL - fwSlabThk, yFR - fwSlabThk,
+            yBL - fwSlabThk - fwSubThk, yBR - fwSlabThk - fwSubThk, yFL - fwSlabThk - fwSubThk, yFR - fwSlabThk - fwSubThk,
+            pedSubBaseMat, `subbase_${name}`, 'Granular Sub-Base (100mm footway, H 1101F/1104C)',
+            ridgeDiag, 'Granular Sub-Base (RD/GN/042, H 1101F)'
+          );
+          addTaperedBandMm(
+            group, x0, x1, zB, zF,
+            yBL - fwSlabThk - fwSubThk, yBR - fwSlabThk - fwSubThk, yFL - fwSlabThk - fwSubThk, yFR - fwSlabThk - fwSubThk,
+            foundBotY, foundBotY, foundBotY, foundBotY,
+            pedFillMat, `fill_${name}`, 'Compacted Formation Fill beneath Footway (H 1101F)',
+            ridgeDiag, 'Compacted Formation / Subgrade (H 1101F)'
+          );
         }
-        // 2. Grade 20/20 concrete kerb backing (z = -150..0, y = -145 up to slab underside — ZERO poke-through!)
+      };
+
+      const addFootwaySubOnly = (x0, x1, zB, zF, yBL, yBR, yFL, yFR, name, ridgeDiag = 'BL_FR') => {
+        const spanZ = zF - zB;
+        const t = Math.abs(zBackEdge) / spanZ;
+        const yMidL = lerp(yFL, yBL, t);
+        const yMidR = lerp(yFR, yBR, t);
         addTaperedBandMm(
           group, x0, x1, zBackEdge, 0,
           yMidL - fwSlabThk, yMidR - fwSlabThk, yFL - fwSlabThk, yFR - fwSlabThk,
@@ -1285,17 +1372,15 @@ export const SECTION1_ROAD_MODELS = [
           backingMat, `backing_${name}`, '20/20 Concrete Backing (flush under slab, H 1101F)',
           ridgeDiag, 'Grade 20/20 Concrete Backing (H 1101F)'
         );
-        // 3. Footway granular sub-base (z = -fwD..-150, 100mm thick beneath slab)
         addTaperedBandMm(
-          group, x0, x1, -fwD, zBackEdge,
+          group, x0, x1, zB, zBackEdge,
           yBL - fwSlabThk, yBR - fwSlabThk, yMidL - fwSlabThk, yMidR - fwSlabThk,
           yBL - fwSlabThk - fwSubThk, yBR - fwSlabThk - fwSubThk, yMidL - fwSlabThk - fwSubThk, yMidR - fwSlabThk - fwSubThk,
           pedSubBaseMat, `subbase_${name}`, 'Granular Sub-Base (100mm footway, H 1101F/1104C)',
           ridgeDiag, 'Granular Sub-Base (RD/GN/042, H 1101F)'
         );
-        // 4. Compacted formation fill (z = -fwD..-150, down to continuous H 1101F granular sub-base top -295)
         addTaperedBandMm(
-          group, x0, x1, -fwD, zBackEdge,
+          group, x0, x1, zB, zBackEdge,
           yBL - fwSlabThk - fwSubThk, yBR - fwSlabThk - fwSubThk, yMidL - fwSlabThk - fwSubThk, yMidR - fwSlabThk - fwSubThk,
           foundBotY, foundBotY, foundBotY, foundBotY,
           pedFillMat, `fill_${name}`, 'Compacted Formation Fill beneath Footway (H 1101F)',
@@ -1303,23 +1388,31 @@ export const SECTION1_ROAD_MODELS = [
         );
       };
 
-      // Left & right normal footways
-      addFootwayZone(-totalL / 2, -cw / 2 - rampW, backY, backY, kerbTopNormal, kerbTopNormal, footMat, 'footway_left', 'Normal Footway Paving');
-      addFootwayZone(cw / 2 + rampW, totalL / 2, backY, backY, kerbTopNormal, kerbTopNormal, footMat, 'footway_right', 'Normal Footway Paving');
-      // Left & right ramped wings (exact H 1117B diagonal ridges)
-      addFootwayZone(-cw / 2 - rampW, -cw / 2, backY, backY, kerbTopNormal, kerbTopDrop, mats.concreteExposed, 'ramp_left', 'Ramped Footway Wing (1650mm, H 1117B)', 'BR_FL');
-      addFootwayZone(cw / 2, cw / 2 + rampW, backY, backY, kerbTopDrop, kerbTopNormal, mats.concreteExposed, 'ramp_right', 'Ramped Footway Wing (1650mm, H 1117B)', 'BL_FR');
-      // Centre dropped footway ramp — back edge EXACTLY matches normal footway backY (0.00mm grade break; fwD ≥ 2100 guarantees ≤1:12!)
-      addFootwayZone(-cw / 2, cw / 2, centreBackY, centreBackY, kerbTopDrop, kerbTopDrop, mats.concreteExposed, 'ramp_centre', 'Dropped Crossing Ramp (≤1:12 fall, flush back, H 1117B)');
+      // Left & right full-depth normal footways (3% fall)
+      addFootwayZone(-totalL / 2, -cw / 2 - rampW, -fwD, 0, backY, backY, kerbTopNormal, kerbTopNormal, footMat, 'footway_left', 'Normal Footway Paving');
+      addFootwayZone(cw / 2 + rampW, totalL / 2, -fwD, 0, backY, backY, kerbTopNormal, kerbTopNormal, footMat, 'footway_right', 'Normal Footway Paving');
+      // Left wing: outer/back half triangle matches normal footway paving (flush, no edge line); inner/front half triangle is sloped ramp!
+      addTriSlabMm(group, [-cw / 2 - rampW, yRampBack, -rampD], [-cw / 2, yRampBack, -rampD], [-cw / 2 - rampW, kerbTopNormal, 0], fwSlabThk, footMat, 'footway_wing_flat_left', 'Normal Footway Paving (flush wing triangle)');
+      addTriSlabMm(group, [-cw / 2, yRampBack, -rampD], [-cw / 2, kerbTopDrop, 0], [-cw / 2 - rampW, kerbTopNormal, 0], fwSlabThk, mats.concreteExposed, 'ramp_left', 'Ramped Footway Wing (1650mm, 1:12, H 1117B)');
+      addFootwaySubOnly(-cw / 2 - rampW, -cw / 2, -rampD, 0, yRampBack, yRampBack, kerbTopNormal, kerbTopDrop, 'ramp_left', 'BR_FL');
+      // Right wing: outer/back half triangle matches normal footway paving (flush, no edge line); inner/front half triangle is sloped ramp!
+      addTriSlabMm(group, [cw / 2, yRampBack, -rampD], [cw / 2 + rampW, yRampBack, -rampD], [cw / 2 + rampW, kerbTopNormal, 0], fwSlabThk, footMat, 'footway_wing_flat_right', 'Normal Footway Paving (flush wing triangle)');
+      addTriSlabMm(group, [cw / 2, yRampBack, -rampD], [cw / 2 + rampW, kerbTopNormal, 0], [cw / 2, kerbTopDrop, 0], fwSlabThk, mats.concreteExposed, 'ramp_right', 'Ramped Footway Wing (1650mm, 1:12, H 1117B)');
+      addFootwaySubOnly(cw / 2, cw / 2 + rampW, -rampD, 0, yRampBack, yRampBack, kerbTopDrop, kerbTopNormal, 'ramp_right', 'BL_FR');
+      // Centre dropped footway ramp — exact 1:12 gradient meeting normal 3% footway at z = -rampD!
+      addFootwayZone(-cw / 2, cw / 2, -rampD, 0, yRampBack, yRampBack, kerbTopDrop, kerbTopDrop, mats.concreteExposed, 'ramp_centre', `Dropped Crossing Ramp (1:12 gradient, ${rampD}mm long, H 1117B)`);
+      // Continuous normal 3% footway strip behind the 1:12 ramp (when footway depth > rampD)
+      if (fwD > rampD) {
+        addFootwayZone(-cw / 2 - rampW, cw / 2 + rampW, -fwD, -rampD, backY, backY, yRampBack, yRampBack, footMat, 'footway_behind_ramp', 'Normal Footway Paving (behind 1:12 ramp)');
+      }
 
-      // Crisp grade-break edge lines matching H 1117B Plan (outer diagonal flare ridges + inner ramp boundaries)
+      // Crisp grade-break edge lines strictly along the sloped ramp trapezoid (NO outer edge lines on flush wing triangles!)
       addGradeLinesMm(group, [
-        [-cw / 2 - rampW, backY, -fwD, -cw / 2 - rampW, kerbTopNormal, 0],
-        [-cw / 2, backY, -fwD, -cw / 2 - rampW, kerbTopNormal, 0],
-        [-cw / 2, backY, -fwD, -cw / 2, kerbTopDrop, 0],
-        [cw / 2, backY, -fwD, cw / 2, kerbTopDrop, 0],
-        [cw / 2, backY, -fwD, cw / 2 + rampW, kerbTopNormal, 0],
-        [cw / 2 + rampW, backY, -fwD, cw / 2 + rampW, kerbTopNormal, 0],
+        [-cw / 2, yRampBack, -rampD, -cw / 2 - rampW, kerbTopNormal, 0],
+        [-cw / 2, yRampBack, -rampD, -cw / 2, kerbTopDrop, 0],
+        [-cw / 2, yRampBack, -rampD, cw / 2, yRampBack, -rampD],
+        [cw / 2, yRampBack, -rampD, cw / 2, kerbTopDrop, 0],
+        [cw / 2, yRampBack, -rampD, cw / 2 + rampW, kerbTopNormal, 0],
       ], 0x263242, 3);
 
       // Hazard warning tactile paving strip (600mm deep, 300mm setback from kerb front z=125 → z=-175..-775, side inset 150mm max)
@@ -1338,7 +1431,7 @@ export const SECTION1_ROAD_MODELS = [
       });
       const zTacFront = -175;
       const zTacBack = zTacFront - tacDepth;
-      const slope = (centreBackY - kerbTopDrop) / fwD;
+      const slope = (yRampBack - kerbTopDrop) / rampD; // exact 1:12 ramp slope
       const yTacFront = kerbTopDrop + Math.abs(zTacFront) * slope + 4;
       const yTacBack = kerbTopDrop + Math.abs(zTacBack) * slope + 4;
       addTaperedSlabMm(group, -tacLen / 2, tacLen / 2, zTacBack, zTacFront, yTacBack, yTacBack, yTacFront, yTacFront, 8, tacMat, 'tactile_warning_strip', 'Hazard Warning Tactile Strip (600mm deep, H 1117B)');
@@ -1361,7 +1454,7 @@ export const SECTION1_ROAD_MODELS = [
       return {
         group,
         dimensionsMm: { length: totalL, width: fwD + roadD + 125, height: paveInfo.totalDepthMm + Math.round(backY) },
-        summary: `H 1117B Crossing · ${cw}W × ${fwD}D · H 1101F unified sub-layers · 600mm tactile`,
+        summary: `H 1117B Crossing · ${cw}W × ${fwD}D · 1:12 ramp (${rampD}mm) · 600mm tactile`,
       };
     },
   },
@@ -1386,10 +1479,10 @@ export const SECTION1_ROAD_MODELS = [
         label: 'Run-In Standard',
         type: 'select',
         options: [
-          { value: 'levelled_h1136', label: 'Levelled Run-In (H 1136 — Dec 2024)' },
           { value: 'standard_h1113c', label: 'Standard Run-In (H 1113C + H 1114B Ducts)' },
+          { value: 'levelled_h1136', label: 'Levelled Run-In (H 1136 — Dec 2024)' },
         ],
-        default: 'levelled_h1136',
+        default: 'standard_h1113c',
       },
       { key: 'runInW', label: 'Run-In Opening Width (L)', type: 'range', min: 3000, max: 6000, step: 500, default: 3500, unit: 'mm' },
       {
@@ -1407,7 +1500,7 @@ export const SECTION1_ROAD_MODELS = [
     ],
     build(params, mats) {
       const group = new THREE.Group();
-      const variant = params.variant || 'levelled_h1136';
+      const variant = params.variant || 'standard_h1113c';
       const L = Number(params.runInW) || 3500;
       const fwD = 2200;
       const rampWing = 1500;
@@ -1713,13 +1806,11 @@ export const SECTION1_ROAD_MODELS = [
       const riSlabThk = 150; // H 1113C: 150mm Grade 40/20 concrete slab
       const riSubThk = 150;  // H 1113C: 150mm granular sub-base above continuous road sub-base
       const lerp = (a, b, t) => a + (b - a) * t;
-      const addRunInZone = (x0, x1, yBL, yBR, yFL, yFR, name, label, ridgeDiag = 'BL_FR') => {
-        // 1. Concrete footway / run-in slab (z = -fwD .. 0, 150mm)
-        addTaperedBandMm(group, x0, x1, -fwD, 0, yBL, yBR, yFL, yFR, yBL - riSlabThk, yBR - riSlabThk, yFL - riSlabThk, yFR - riSlabThk, mats.concreteExposed, name, label, ridgeDiag);
+      const riFootMat = mats.blockPaving || mats.concreteExposed;
+      const addRunInSubOnly = (x0, x1, yBL, yBR, yFL, yFR, name, ridgeDiag = 'BL_FR') => {
         const t = Math.abs(zBackEdge) / fwD;
         const yMidL = lerp(yFL, yBL, t);
         const yMidR = lerp(yFR, yBR, t);
-        // 2. Grade 20/20 concrete kerb backing (z = -150..0, y = -145 up to slab underside — ZERO poke-through!)
         addTaperedBandMm(
           group, x0, x1, zBackEdge, 0,
           yMidL - riSlabThk, yMidR - riSlabThk, yFL - riSlabThk, yFR - riSlabThk,
@@ -1727,7 +1818,6 @@ export const SECTION1_ROAD_MODELS = [
           backingMat, `backing_${name}`, '20/20 Concrete Backing (flush under slab, H 1101F)',
           ridgeDiag, 'Grade 20/20 Concrete Backing (H 1101F)'
         );
-        // 3. Granular sub-base (z = -fwD..-150, 150mm thick beneath slab)
         addTaperedBandMm(
           group, x0, x1, -fwD, zBackEdge,
           yBL - riSlabThk, yBR - riSlabThk, yMidL - riSlabThk, yMidR - riSlabThk,
@@ -1735,7 +1825,6 @@ export const SECTION1_ROAD_MODELS = [
           riSubBaseMat, `sub_base_${name}`, '150mm Granular Sub-Base (H 1101F/1113C)',
           ridgeDiag, 'Granular Sub-Base (RD/GN/042, H 1101F)'
         );
-        // 4. Compacted formation fill (z = -fwD..-150, down to continuous H 1101F granular sub-base top -295)
         addTaperedBandMm(
           group, x0, x1, -fwD, zBackEdge,
           yBL - riSlabThk - riSubThk, yBR - riSlabThk - riSubThk, yMidL - riSlabThk - riSubThk, yMidR - riSlabThk - riSubThk,
@@ -1745,20 +1834,30 @@ export const SECTION1_ROAD_MODELS = [
         );
       };
 
-      addRunInZone(-totalL / 2, wingStart, fwBackY, fwBackY, fwFrontY, fwFrontY, 'footway_left', 'Normal Concrete Footway');
-      addRunInZone(wingStart, -L / 2, fwBackY, runBackY, fwFrontY, runFrontY, 'run_in_wing_left', '1500mm Run-In Wing Slab (H 1113C)', 'BR_FL');
-      addRunInZone(-L / 2, L / 2, runBackY, runBackY, runFrontY, runFrontY, 'run_in_slab', '150mm Grade 40/20 Run-In Slab (C283 Mesh, H 1113C)');
-      addRunInZone(L / 2, wingEnd, runBackY, fwBackY, runFrontY, fwFrontY, 'run_in_wing_right', '1500mm Run-In Wing Slab (H 1113C)');
-      addRunInZone(wingEnd, totalL / 2, fwBackY, fwBackY, fwFrontY, fwFrontY, 'footway_right', 'Normal Concrete Footway');
+      const addRunInZone = (x0, x1, yBL, yBR, yFL, yFR, mat, name, label, ridgeDiag = 'BL_FR') => {
+        addTaperedBandMm(group, x0, x1, -fwD, 0, yBL, yBR, yFL, yFR, yBL - riSlabThk, yBR - riSlabThk, yFL - riSlabThk, yFR - riSlabThk, mat, name, label, ridgeDiag);
+        addRunInSubOnly(x0, x1, yBL, yBR, yFL, yFR, name, ridgeDiag);
+      };
 
-      // Crisp grade-break edge lines matching H 1113C Plan (outer wing joints, diagonal flare lines, inner opening lines)
+      addRunInZone(-totalL / 2, wingStart, fwBackY, fwBackY, fwFrontY, fwFrontY, riFootMat, 'footway_left', 'Normal Footway Paving');
+      // Left wing: outer/back half triangle matches normal footway paving (flush, no edge line); inner/front half triangle is sloped run-in wing!
+      addTriSlabMm(group, [wingStart, fwBackY, -fwD], [-L / 2, runBackY, -fwD], [wingStart, fwFrontY, 0], riSlabThk, riFootMat, 'footway_wing_flat_left', 'Normal Footway Paving (flush wing triangle)');
+      addTriSlabMm(group, [-L / 2, runBackY, -fwD], [-L / 2, runFrontY, 0], [wingStart, fwFrontY, 0], riSlabThk, mats.concreteExposed, 'run_in_wing_left', '1500mm Run-In Wing Slab (H 1113C)');
+      addRunInSubOnly(wingStart, -L / 2, fwBackY, runBackY, fwFrontY, runFrontY, 'run_in_wing_left', 'BR_FL');
+      // Centre run-in slab
+      addRunInZone(-L / 2, L / 2, runBackY, runBackY, runFrontY, runFrontY, mats.concreteExposed, 'run_in_slab', '150mm Grade 40/20 Run-In Slab (C283 Mesh, H 1113C)');
+      // Right wing: outer/back half triangle matches normal footway paving (flush, no edge line); inner/front half triangle is sloped run-in wing!
+      addTriSlabMm(group, [L / 2, runBackY, -fwD], [wingEnd, fwBackY, -fwD], [wingEnd, fwFrontY, 0], riSlabThk, riFootMat, 'footway_wing_flat_right', 'Normal Footway Paving (flush wing triangle)');
+      addTriSlabMm(group, [L / 2, runBackY, -fwD], [wingEnd, fwFrontY, 0], [L / 2, runFrontY, 0], riSlabThk, mats.concreteExposed, 'run_in_wing_right', '1500mm Run-In Wing Slab (H 1113C)');
+      addRunInSubOnly(L / 2, wingEnd, runBackY, fwBackY, runFrontY, fwFrontY, 'run_in_wing_right');
+      addRunInZone(wingEnd, totalL / 2, fwBackY, fwBackY, fwFrontY, fwFrontY, riFootMat, 'footway_right', 'Normal Footway Paving');
+
+      // Crisp grade-break edge lines strictly along the sloped run-in ramp (NO outer edge lines on flush wing triangles!)
       addGradeLinesMm(group, [
-        [wingStart, fwBackY, -fwD, wingStart, fwFrontY, 0],
         [-L / 2, fwBackY, -fwD, wingStart, fwFrontY, 0],
         [-L / 2, runBackY, -fwD, -L / 2, runFrontY, 0],
         [L / 2, runBackY, -fwD, L / 2, runFrontY, 0],
         [L / 2, fwBackY, -fwD, wingEnd, fwFrontY, 0],
-        [wingEnd, fwBackY, -fwD, wingEnd, fwFrontY, 0],
       ], 0x263242, 3);
 
       // Exact H 1119 Double Drop Crossing Kerbs: K1 → K5 (750) → K6 (750) → K7 (1000 nom. units) → K8 (750) → K9 (750) → K1
