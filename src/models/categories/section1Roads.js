@@ -1461,17 +1461,17 @@ export const SECTION1_ROAD_MODELS = [
 
   {
     id: 'h1113c',
-    drawingNo: 'H 1113C / H 1114B / H 1136',
+    drawingNo: 'H 1113C / H 1114B / H 1115B / H 1116B / H 1136',
     hasOwnPavement: true,
-    title: 'Vehicular Run-In & Levelled Run-In',
+    title: 'Vehicular Run-In, Skew, Petrol Station & Levelled Run-In',
     category: 'Section 1 : Roads',
-    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_1/pdf/h1136.pdf',
-    description: 'Two official HyD vehicular crossing standards: Standard Run-In (H 1113C, Grade 40/20 150mm slab w/ 60±10mm drop kerb & optional H 1114B 2×Ø100 + 2×Ø150 uPVC spare duct bank) and Levelled Run-In (H 1136 Dec 2024, continuous ≥2% footway crossfall, 15% yellow mounting ramp w/ black arrows & flanking tactile warning strips).',
+    pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_1/pdf/h1113c.pdf',
+    description: 'Four official HyD vehicular crossing standards: Standard Run-In (H 1113C + H 1114B ducts), Skew Run-In (H 1115B, ≥45° skew wings), Petrol Filling Station Run-In (H 1116B, 6750mm 45° entrance + 1800mm apron + 5000mm 60° exit), and Levelled Run-In (H 1136 Dec 2024, continuous ≥2% footway crossfall & 15% yellow mounting ramp).',
     specs: {
-      steel: 'C283 Fabric Reinforcement (2.61 kg/m², H 1113C)',
-      concrete: 'Grade 40/20 (H 1113C) / Grade 30/20 Ramp on 20/20 Backing (H 1136)',
-      finish: 'Class U4 Concrete; Yellow Ramp + Black Arrows & Tactile Warning (H 1136)',
-      notes: 'H 1114B ducts encased in Grade 20/20 concrete (min 150mm cover).',
+      steel: 'C283 Fabric Reinforcement (2.61 kg/m², H 1113C/1115B/1116B)',
+      concrete: 'Grade 40/20 (150mm Run-In Slab) / Grade 30/20 Ramp on 20/20 Backing (H 1136)',
+      finish: 'Class U4 Concrete; H 1119 Drop Kerbs (25mm upstand) or Yellow Ramp (H 1136)',
+      notes: 'H 1114B ducts encased in Grade 20/20 concrete (min 150mm cover). Skew wing ≥45° (H 1115B).',
     },
     params: [
       {
@@ -1480,11 +1480,34 @@ export const SECTION1_ROAD_MODELS = [
         type: 'select',
         options: [
           { value: 'standard_h1113c', label: 'Standard Run-In (H 1113C + H 1114B Ducts)' },
+          { value: 'skew_h1115b', label: 'Skew Run-In (H 1115B — ≥45° Wings)' },
+          { value: 'pfs_h1116b', label: 'Petrol Filling Station Run-In (H 1116B)' },
           { value: 'levelled_h1136', label: 'Levelled Run-In (H 1136 — Dec 2024)' },
         ],
         default: 'standard_h1113c',
       },
-      { key: 'runInW', label: 'Run-In Opening Width (L)', type: 'range', min: 3000, max: 6000, step: 500, default: 3500, unit: 'mm' },
+      {
+        key: 'runInW',
+        label: 'Run-In Opening Width (L)',
+        type: 'range',
+        min: 3000,
+        max: 6000,
+        step: 500,
+        default: 3500,
+        unit: 'mm',
+        showWhen: (p) => p.variant !== 'pfs_h1116b',
+      },
+      {
+        key: 'skewAngle',
+        label: 'Skew Angle (≥45°)',
+        type: 'range',
+        min: 45,
+        max: 75,
+        step: 5,
+        default: 50,
+        unit: '°',
+        showWhen: (p) => p.variant === 'skew_h1115b',
+      },
       {
         key: 'ductOption',
         label: 'Spare Duct Bank (H 1114B)',
@@ -1495,7 +1518,7 @@ export const SECTION1_ROAD_MODELS = [
           { value: 'none', label: 'None' },
         ],
         default: 'A',
-        showWhen: (p) => p.variant === 'standard_h1113c',
+        showWhen: (p) => p.variant !== 'levelled_h1136',
       },
     ],
     build(params, mats) {
@@ -1506,7 +1529,12 @@ export const SECTION1_ROAD_MODELS = [
       const rampWing = 1500;
       const tacW = variant === 'levelled_h1136' ? 600 : 0;
       const sidePad = 600;
-      const totalL = L + (rampWing + tacW + sidePad) * 2;
+      const skewOffset = variant === 'skew_h1115b'
+        ? Math.round(fwD / Math.tan(((Number(params.skewAngle) || 50) * Math.PI) / 180))
+        : 0;
+      const totalL = variant === 'pfs_h1116b'
+        ? 1500 + 6750 + 1500 + 1800 + 1500 + 5000 + 1500 + sidePad * 2
+        : L + (rampWing + tacW + sidePad) * 2 + skewOffset;
       const roadD = 1200;
 
       // Unified H 1101F bituminous pavement cross-section (40+65+175 + 20mm 45° mortar + 150mm 20/20 foundation + 150mm 45° ramp-down sub-base & subgrade)
@@ -1795,16 +1823,14 @@ export const SECTION1_ROAD_MODELS = [
         };
       }
 
-      // Standard Run-In (H 1113C / H 1114B) using exact H 1119 double drop crossing kerbs (K1–K5–K6–K7–K8–K9–K1)
+      // Helper to lay down a skewed or orthogonal H 1113C/1115B/1116B run-in bay along the unified H 1101F pavement
       const fwFrontY = 125;
       const runFrontY = 25; // Matches H 1119 K7 centre drop kerb (150mm tall at 125mm embedment → 25mm upstand)
       const fwBackY = fwFrontY + fwD * 0.03;
-      const runBackY = fwBackY; // H 1113C Plan: "Back of footway at same grade line throughout"
-      const wingStart = -L / 2 - rampWing;
-      const wingEnd = L / 2 + rampWing;
+      const runBackY = fwBackY; // Back of footway at same grade line throughout
       const zBackEdge = -150;
-      const riSlabThk = 150; // H 1113C: 150mm Grade 40/20 concrete slab
-      const riSubThk = 150;  // H 1113C: 150mm granular sub-base above continuous road sub-base
+      const riSlabThk = 150; // Grade 40/20 concrete slab
+      const riSubThk = 150;  // 150mm granular sub-base above continuous road sub-base
       const lerp = (a, b, t) => a + (b - a) * t;
       const riFootMat = mats.blockPaving || mats.concreteExposed;
       const addRunInSubOnly = (x0, x1, yBL, yBR, yFL, yFR, name, ridgeDiag = 'BL_FR') => {
@@ -1838,6 +1864,123 @@ export const SECTION1_ROAD_MODELS = [
         addTaperedBandMm(group, x0, x1, -fwD, 0, yBL, yBR, yFL, yFR, yBL - riSlabThk, yBR - riSlabThk, yFL - riSlabThk, yFR - riSlabThk, mat, name, label, ridgeDiag);
         addRunInSubOnly(x0, x1, yBL, yBR, yFL, yFR, name, ridgeDiag);
       };
+
+      // Skew / Petrol Filling Station Run-In (H 1115B & H 1116B)
+      if (variant === 'skew_h1115b' || variant === 'pfs_h1116b') {
+        const kGap = 2;
+        const kerbG = new THREE.Group();
+        kerbG.position.y = mm(-125);
+        const addDropKerbBay = (xFrontStart, xFrontEnd) => {
+          const wStart = xFrontStart - 1500;
+          const wEnd = xFrontEnd + 1500;
+          const openLen = xFrontEnd - xFrontStart;
+          addLoftedKerbMm(kerbG, wStart, 750 - kGap, 250, 200, 25, 100, 25, 50, 125, mats.concreteExposed, 'Type K5 LH Drop Kerb (H 1119)', 15, 15);
+          addLoftedKerbMm(kerbG, wStart + 750, 750 - kGap, 200, 150, 25, 50, 0, 0, 125, mats.concreteExposed, 'Type K6 LH Drop Kerb (H 1119)', 15, 15);
+          const nK7 = Math.max(1, Math.round(openLen / 1000));
+          const k7Len = openLen / nK7;
+          for (let i = 0; i < nK7; i++) {
+            addLoftedKerbMm(kerbG, xFrontStart + i * k7Len, k7Len - kGap, 150, 150, 0, 0, 0, 0, 125, mats.concreteExposed, 'Type K7 Centre Drop Kerb (H 1119)', 15, 15);
+          }
+          addLoftedKerbMm(kerbG, xFrontEnd, 750 - kGap, 150, 200, 0, 0, 25, 50, 125, mats.concreteExposed, 'Type K8 RH Drop Kerb (H 1119)', 15, 15);
+          addLoftedKerbMm(kerbG, xFrontEnd + 750, 750 - kGap, 200, 250, 25, 50, 25, 100, 125, mats.concreteExposed, 'Type K9 RH Drop Kerb (H 1119)', 15, 15);
+          return [wStart, wEnd];
+        };
+
+        // Skew trapezoidal concrete apron helper (uses quad split into 2 flush triangles for any skew angle)
+        const addSkewRunInBay = (xFrontStart, xFrontEnd, xBackStart, xBackEnd, tag) => {
+          const wStart = xFrontStart - 1500;
+          const wEnd = xFrontEnd + 1500;
+          // Sub-base & backing across full bay span
+          addRunInSubOnly(wStart, wEnd, fwBackY, fwBackY, runFrontY, runFrontY, `${tag}_sub`);
+          // Concrete centre skew slab (parallelogram/trapezoid from xFrontStart..xFrontEnd at z=0 to xBackStart..xBackEnd at z=-fwD)
+          addTriSlabMm(group, [xBackStart, runBackY, -fwD], [xBackEnd, runBackY, -fwD], [xFrontEnd, runFrontY, 0], riSlabThk, mats.concreteExposed, `${tag}_slab_a`, `150mm Grade 40/20 Run-In Slab (${tag})`);
+          addTriSlabMm(group, [xBackStart, runBackY, -fwD], [xFrontEnd, runFrontY, 0], [xFrontStart, runFrontY, 0], riSlabThk, mats.concreteExposed, `${tag}_slab_b`, `150mm Grade 40/20 Run-In Slab (${tag})`);
+          // Left wing: sloped inner triangle + flush footway outer triangle
+          addTriSlabMm(group, [wStart, fwBackY, -fwD], [xBackStart, runBackY, -fwD], [wStart, fwFrontY, 0], riSlabThk, riFootMat, `${tag}_fw_wing_l`, 'Normal Footway Paving (flush)');
+          addTriSlabMm(group, [xBackStart, runBackY, -fwD], [xFrontStart, runFrontY, 0], [wStart, fwFrontY, 0], riSlabThk, mats.concreteExposed, `${tag}_wing_l`, '1500mm Run-In Wing Slab');
+          // Right wing: sloped inner triangle + flush footway outer triangle
+          addTriSlabMm(group, [xBackEnd, runBackY, -fwD], [wEnd, fwBackY, -fwD], [wEnd, fwFrontY, 0], riSlabThk, riFootMat, `${tag}_fw_wing_r`, 'Normal Footway Paving (flush)');
+          addTriSlabMm(group, [xBackEnd, runBackY, -fwD], [wEnd, fwFrontY, 0], [xFrontEnd, runFrontY, 0], riSlabThk, mats.concreteExposed, `${tag}_wing_r`, '1500mm Run-In Wing Slab');
+          addGradeLinesMm(group, [
+            [xBackStart, runBackY, -fwD, wStart, fwFrontY, 0],
+            [xBackStart, runBackY, -fwD, xFrontStart, runFrontY, 0],
+            [xBackEnd, runBackY, -fwD, xFrontEnd, runFrontY, 0],
+            [xBackEnd, runBackY, -fwD, wEnd, fwFrontY, 0],
+          ], 0x263242, 3);
+        };
+
+        if (variant === 'skew_h1115b') {
+          // Keep right wing & entrance cleanly non-overlapping across 45°–75° by setting right wing back edge to xBE
+          const xFS = -L / 2 - skewOffset / 2;
+          const xFE = xFS + L;
+          const xBS = xFS + skewOffset;
+          const xBE = xFE + skewOffset;
+          const [wS, wE] = addDropKerbBay(xFS, xFE);
+          addLoftedKerbMm(kerbG, -totalL / 2, wS + totalL / 2 - kGap, 250, 250, 25, 100, 25, 100, 125, mats.concreteExposed, 'Type K1 Kerb (H 1118A)', 15, 15);
+          addLoftedKerbMm(kerbG, wE, totalL / 2 - wE, 250, 250, 25, 100, 25, 100, 125, mats.concreteExposed, 'Type K1 Kerb (H 1118A)', 15, 15);
+          addRunInZone(-totalL / 2, wS, fwBackY, fwBackY, fwFrontY, fwFrontY, riFootMat, 'fw_left', 'Normal Footway Paving');
+          const rightTopX = Math.max(wE, xBE);
+          addRunInSubOnly(wS, rightTopX, fwBackY, fwBackY, runFrontY, runFrontY, 'skew_h1115b_sub');
+          // Skew concrete centre slab
+          addTriSlabMm(group, [xBS, runBackY, -fwD], [xBE, runBackY, -fwD], [xFE, runFrontY, 0], riSlabThk, mats.concreteExposed, 'skew_slab_a', '150mm Grade 40/20 Skew Run-In Slab (H 1115B)');
+          addTriSlabMm(group, [xBS, runBackY, -fwD], [xFE, runFrontY, 0], [xFS, runFrontY, 0], riSlabThk, mats.concreteExposed, 'skew_slab_b', '150mm Grade 40/20 Skew Run-In Slab (H 1115B)');
+          // Left wing (flush outer footway + sloped inner wing)
+          addTriSlabMm(group, [wS, fwBackY, -fwD], [xBS, runBackY, -fwD], [wS, fwFrontY, 0], riSlabThk, riFootMat, 'skew_fw_wing_l', 'Normal Footway Paving (flush)');
+          addTriSlabMm(group, [xBS, runBackY, -fwD], [xFS, runFrontY, 0], [wS, fwFrontY, 0], riSlabThk, mats.concreteExposed, 'skew_wing_l', '1500mm Skew Run-In Wing Slab');
+          // Right wing (sloped inner triangle + flush outer footway; handles xBE > wE cleanly at 45°)
+          addTriSlabMm(group, [xBE, runBackY, -fwD], [wE, fwFrontY, 0], [xFE, runFrontY, 0], riSlabThk, mats.concreteExposed, 'skew_wing_r', '1500mm Skew Run-In Wing Slab');
+          addTriSlabMm(group, [xBE, runBackY, -fwD], [totalL / 2, fwBackY, -fwD], [wE, fwFrontY, 0], riSlabThk, riFootMat, 'skew_fw_wing_r_a', 'Normal Footway Paving (flush)');
+          addTriSlabMm(group, [totalL / 2, fwBackY, -fwD], [totalL / 2, fwFrontY, 0], [wE, fwFrontY, 0], riSlabThk, riFootMat, 'skew_fw_wing_r_b', 'Normal Footway Paving (flush)');
+          addRunInSubOnly(rightTopX, totalL / 2, fwBackY, fwBackY, fwFrontY, fwFrontY, 'fw_right_sub');
+          addGradeLinesMm(group, [
+            [xBS, runBackY, -fwD, wS, fwFrontY, 0],
+            [xBS, runBackY, -fwD, xFS, runFrontY, 0],
+            [xBE, runBackY, -fwD, xFE, runFrontY, 0],
+            [xBE, runBackY, -fwD, wE, fwFrontY, 0],
+          ], 0x263242, 3);
+        } else {
+          // H 1116B Petrol Filling Station: 6750mm Entrance (45° skew) + 1800mm forecourt apron + 5000mm Exit (60° skew)
+          const entLen = 6750;
+          const exitLen = 5000;
+          const entBackShift = Math.round(fwD); // 45° skew
+          const exitBackShift = Math.round(fwD / Math.tan(Math.PI / 3)); // 60° skew
+          const xLeftPadEnd = -totalL / 2 + sidePad + 1500;
+          const entFS = xLeftPadEnd;
+          const entFE = entFS + entLen;
+          const entBS = entFS + entBackShift;
+          const entBE = entFE;
+          const exitFE = totalL / 2 - sidePad - 1500;
+          const exitFS = exitFE - exitLen;
+          const exitBS = exitFS;
+          const exitBE = exitFE - exitBackShift;
+          const [entWS, entWE] = addDropKerbBay(entFS, entFE);
+          const [exitWS, exitWE] = addDropKerbBay(exitFS, exitFE);
+          addLoftedKerbMm(kerbG, -totalL / 2, entWS + totalL / 2 - kGap, 250, 250, 25, 100, 25, 100, 125, mats.concreteExposed, 'Type K1 Kerb (H 1118A)', 15, 15);
+          addLoftedKerbMm(kerbG, entWE, exitWS - entWE - kGap, 250, 250, 25, 100, 25, 100, 125, mats.concreteExposed, 'Central 1800mm Forecourt Kerb (150 upstand, H 1116B)', 15, 15);
+          addLoftedKerbMm(kerbG, exitWE, totalL / 2 - exitWE, 250, 250, 25, 100, 25, 100, 125, mats.concreteExposed, 'Type K1 Kerb (H 1118A)', 15, 15);
+          addRunInZone(-totalL / 2, entWS, fwBackY, fwBackY, fwFrontY, fwFrontY, riFootMat, 'fw_left', 'Normal Footway Paving');
+          addSkewRunInBay(entFS, entFE, entBS, entBE, 'pfs_entrance');
+          addRunInZone(entWE, exitWS, fwBackY, fwBackY, fwFrontY, fwFrontY, riFootMat, 'fw_forecourt_island', 'Central 1800mm Forecourt Apron (H 1116B)');
+          addSkewRunInBay(exitFS, exitFE, exitBS, exitBE, 'pfs_exit');
+          addRunInZone(exitWE, totalL / 2, fwBackY, fwBackY, fwFrontY, fwFrontY, riFootMat, 'fw_right', 'Normal Footway Paving');
+        }
+        group.add(kerbG);
+        const ductOpt = addSpareDuctBank(foundBotY);
+        const ductH = ductOpt === 'A' ? 500 : ductOpt === 'B' ? 200 : 0;
+        const totalDepth = Math.max(paveInfo.totalDepthMm, -foundBotY + ductH);
+        group.position.y = mm(totalDepth);
+        return {
+          group,
+          dimensionsMm: { length: totalL, width: fwD + roadD + 125, height: totalDepth + Math.round(fwBackY) },
+          summary: variant === 'skew_h1115b'
+            ? `H 1115B Skew Run-In · ${L}W · ${params.skewAngle || 50}° skew · H 1119 kerbs · Opt ${ductOpt}`
+            : `H 1116B PFS Run-In · 6750 Ent (45°) + 1800 Apron + 5000 Exit (60°) · Opt ${ductOpt}`,
+        };
+      }
+
+      // Standard Run-In (H 1113C / H 1114B) using exact H 1119 double drop crossing kerbs (K1–K5–K6–K7–K8–K9–K1)
+      const wingStart = -L / 2 - rampWing;
+      const wingEnd = L / 2 + rampWing;
 
       addRunInZone(-totalL / 2, wingStart, fwBackY, fwBackY, fwFrontY, fwFrontY, riFootMat, 'footway_left', 'Normal Footway Paving');
       // Left wing: outer/back half triangle matches normal footway paving (flush, no edge line); inner/front half triangle is sloped run-in wing!

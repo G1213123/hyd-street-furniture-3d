@@ -16,12 +16,29 @@ function findLinkedModelTarget(drawingCode) {
   const c = drawingCode.toUpperCase();
   if (/^H1101/.test(c)) return { modelId: 'h1101f' };
   if (/^H1102/.test(c)) return { modelId: 'h1102c' };
+  if (/^H1105/.test(c)) return { modelId: 'h1105', preset: { jointType: 'expansion' } };
+  if (/^H1106/.test(c)) return { modelId: 'h1105', preset: { jointType: 'contraction_a' } };
+  if (/^H1107/.test(c)) return { modelId: 'h1105', preset: { jointType: 'longitudinal' } };
+  if (/^H1108/.test(c)) return { modelId: 'h1105', preset: { jointType: 'construction_1' } };
+  if (/^H1109/.test(c)) return { modelId: 'h1105', preset: { jointType: 'contraction_a' } };
+  if (/^H1110/.test(c)) return { modelId: 'h1110b' };
+  if (/^H111[12]/.test(c)) return { modelId: 'h1111' };
   if (/^H1118/.test(c)) return { modelId: 'h1118a', preset: { variant: 'k1' } };
   if (/^H1119/.test(c)) return { modelId: 'h1118a', preset: { variant: 'drop_h1119' } };
   if (/^H1134/.test(c)) return { modelId: 'h1118a', preset: { variant: 'drop_h1134' } };
   if (/^H1117/.test(c)) return { modelId: 'h1117b' };
   if (/^H111[34]/.test(c)) return { modelId: 'h1113c', preset: { variant: 'standard_h1113c' } };
+  if (/^H1115/.test(c)) return { modelId: 'h1113c', preset: { variant: 'skew_h1115b' } };
+  if (/^H1116/.test(c)) return { modelId: 'h1113c', preset: { variant: 'pfs_h1116b' } };
   if (/^H1136/.test(c)) return { modelId: 'h1113c', preset: { variant: 'levelled_h1136' } };
+  if (/^H1121/.test(c)) return { modelId: 'h1121a', preset: { repairType: 'joint_repair' } };
+  if (/^H1122/.test(c)) return { modelId: 'h1121a', preset: { repairType: 'crack_repair' } };
+  if (/^H1123/.test(c)) return { modelId: 'h1123d', preset: { reinstatementType: 'temp_bit_cw' } };
+  if (/^H112[456]/.test(c)) return { modelId: 'h1123d', preset: { reinstatementType: 'perm_conc_cw' } };
+  if (/^H112[78]/.test(c)) return { modelId: 'h1123d', preset: { reinstatementType: 'perm_conc_fw' } };
+  if (/^H1129|^H1130/.test(c)) return { modelId: 'h1123d', preset: { reinstatementType: 'perm_bit_cw' } };
+  if (/^H1131/.test(c)) return { modelId: 'h1123d', preset: { reinstatementType: 'perm_paving' } };
+  if (/^H1135/.test(c)) return { modelId: 'h1135' };
   if (/^H1103/.test(c)) return { modelId: 'h1103g' };
   if (/^H1104/.test(c)) return { modelId: 'h1104c_footway' };
   if (/^H2132|^H2138/.test(c)) return { modelId: 'h2132h' };
@@ -112,30 +129,22 @@ function findLinkedModelId(drawingCode) {
 
 const STORAGE_KEY = 'hyd-street-furniture-studio-v1';
 
-// Newly added / upgraded models highlighted in amber for later review
+// Default concrete opacity overrides for internal-detail views (user can still drag the slider anytime)
+const DEFAULT_CONCRETE_OPACITY_BY_MODEL = {
+  h1105: 35, // Concrete Carriageway Joints & Sealing Grooves: show dowels, sleeves & cradles clearly
+};
+
+// Newly added / federated Section 1 models highlighted in amber for review (old tags cleared)
 const REVIEW_MODEL_IDS = new Set([
-  'h2139b',
-  'h2278a',
-  'h2276b',
-  'h2167a',
-  'h2150b',
-  'h2163b',
-  'h2145c',
-  'h2232c',
-  'h2301',
-  'h2228e',
-  'h2269b',
-  'h2231',
-  'h2212a',
-  'h2212a_double',
-  'h1118a',
-  'h1117b',
-  'h1113c',
-  'h1103g',
-  'h1104c_footway',
-  'h1104c_cycle',
-  'h1101f',
-  'h1102c',
+  'h1113c', // federated with H 1115B Skew & H 1116B Petrol Filling Station Run-Ins
+  'h1105',
+  'h1110b',
+  'h1111',
+  'h1121a',
+  'h1123d',
+  'h1135',
+  'ftl_tlp_veh',
+  'ftl_tlp_veh_ped',
 ]);
 
 const ALL_CATALOG_DRAWINGS = [...section1Catalog, ...section2Catalog];
@@ -495,6 +504,9 @@ export default function HyDStudio() {
   function handleSelectModel(modelId, refit = true) {
     shouldRefitRef.current = refit;
     setActiveModelId(modelId);
+    const targetOpacity = DEFAULT_CONCRETE_OPACITY_BY_MODEL[modelId] ?? 100;
+    setConcreteOpacity(targetOpacity);
+    sceneMgrRef.current?.setConcreteOpacity(targetOpacity);
     if (typeof window !== 'undefined' && window.innerWidth <= 900) {
       setLeftSidebarOpen(false);
     }

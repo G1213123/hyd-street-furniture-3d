@@ -535,6 +535,230 @@ function addRdsSignPanelsAndFrame(group, signW, signH, clearH, poleXs, poleZMm, 
   return { signBottomY, signCenterY, topAngleY, botAngleY, teeYs };
 }
 
+// Shared HyD split-clamp collar + pinch ears + M10 A2-70 S.S. bolts/nuts for CHS sign posts
+function addPostClampBracketMm(group, postDiaMm, yMm, mats, {
+  bandHMm = 40,
+  bandThkMm = 4,
+  ry = 0,
+  bothSides = false,
+  earSides = 'both', // 'both' | 'back' (-X only, clear of +X cantilever arms)
+  earWidthMm = 26,
+  channelLenMm = 0,
+  channelZOffMm = null,
+  namePrefix = 'sign_clamp',
+  collarMat = null,
+} = {}) {
+  const g = new THREE.Group();
+  g.position.set(0, mm(yMm), 0);
+  g.rotation.y = ry;
+  const postR = postDiaMm / 2;
+  const outerR = postR + bandThkMm;
+  const mat = collarMat || mats.galvanizedSteel;
+  const boltMat = mats.stainlessSteel;
+
+  // Circular steel clamp collar band wrapping the CHS post
+  createCylMm(g, outerR, outerR, bandHMm, mat, {
+    name: `${namePrefix}_collar`,
+    label: `Sign Clamp Collar (Ø${postDiaMm} post, ${bandHMm}×${bandThkMm})`,
+    dimsMm: `Ø${(outerR * 2).toFixed(1)} × ${bandHMm} × ${bandThkMm} thk mm`,
+  }, 24);
+
+  // Side pinch ears + M10 A2-70 S.S. clamping bolts/nuts squeezing the collar tight onto the post
+  const earX = outerR + earWidthMm / 2 - 2;
+  const sxList = earSides === 'back' ? [-1] : [-1, 1];
+  for (const sx of sxList) {
+    for (const sz of [-1, 1]) {
+      createBoxMm(g, earWidthMm, bandHMm, 5, mat, {
+        x: mm(sx * earX),
+        z: mm(sz * 6.5),
+        name: `${namePrefix}_ear`,
+        label: 'Clamp Pinch Ear',
+      });
+    }
+    const bx = mm(sx * (outerR + earWidthMm * 0.45));
+    createCylMm(g, 5, 5, 34, boltMat, {
+      x: bx,
+      rx: Math.PI / 2,
+      name: `${namePrefix}_m10_bolt`,
+      label: 'M10 A2-70 S.S. Clamp Bolt & Nut',
+      dimsMm: 'Ø10 × 34 mm (Grade A2-70)',
+    }, 6);
+    for (const sz of [-1, 1]) {
+      createCylMm(g, 9, 9, 7, boltMat, {
+        x: bx,
+        z: mm(sz * 12.5),
+        rx: Math.PI / 2,
+        name: sz === 1 ? `${namePrefix}_bolt_head` : `${namePrefix}_hex_nut`,
+        label: sz === 1 ? 'M10 S.S. Bolt Head' : 'M10 S.S. Hex Nut',
+      }, 6);
+    }
+  }
+
+  // Optional horizontal channel(s) + M8 sign-fixing bolts connecting collar cleanly to sign plate(s)
+  if (channelLenMm > 0) {
+    const zList = bothSides ? [-1, 1] : [1];
+    const cz = channelZOffMm !== null ? channelZOffMm : outerR + 8;
+    const chanBack = cz - 8;
+    for (const zs of zList) {
+      // Short spacer saddle from collar to channel back if channel sits proud of outerR
+      if (chanBack > outerR - 1) {
+        const spD = chanBack - (outerR - 3);
+        createBoxMm(g, 54, bandHMm, spD, mat, {
+          z: mm(zs * (outerR - 3 + spD / 2)),
+          name: `${namePrefix}_spacer`,
+          label: 'Sign Channel Spacer',
+        });
+      }
+      createBoxMm(g, channelLenMm, 26, 16, mats.stainlessSteel, {
+        z: mm(zs * cz),
+        name: `${namePrefix}_channel`,
+        label: 'Extruded Sign Mounting Channel',
+        dimsMm: `${channelLenMm} × 26 × 16 mm`,
+      });
+      // Twin M8 S.S. fixing bolts pinning channel rear flange outside the curved collar edge
+      const fxAbs = Math.max(26, Math.min(channelLenMm / 2 - 20, Math.round(outerR * 0.72)));
+      for (const fx of [-fxAbs, fxAbs]) {
+        createCylMm(g, 6.5, 6.5, 6, boltMat, {
+          x: mm(fx),
+          z: mm(zs * (chanBack - 2.5)),
+          rx: Math.PI / 2,
+          name: `${namePrefix}_fix_bolt`,
+          label: 'M8 S.S. Sign Channel Bolt',
+        }, 6);
+      }
+    }
+  }
+
+  group.add(g);
+  return g;
+}
+
+// Helper: add small U-bolt / saddle clamp + rear M8 bolts/nuts attaching a sign plate to a Ø42.4 arm or 40×40 RHS arm
+function addArmSignClampMm(group, xMm, yMm, zMm, armSizeMm, mats, { ry = 0, label = 'Sign-to-Arm Saddle Clamp & Bolts' } = {}) {
+  const g = new THREE.Group();
+  g.position.set(mm(xMm), mm(yMm), mm(zMm));
+  g.rotation.y = ry;
+  const r = armSizeMm / 2;
+  createBoxMm(g, 38, armSizeMm + 8, armSizeMm + 8, mats.galvanizedSteel, {
+    name: 'arm_saddle_clamp',
+    label,
+  });
+  // Rear clamping flange & twin M8 S.S. bolts/nuts (kept strictly on -Z side, clear of printed sign face on +Z)
+  createBoxMm(g, 38, armSizeMm + 28, 5, mats.galvanizedSteel, {
+    z: mm(-(r + 4.5)),
+    name: 'arm_clamp_strap',
+    label: 'Rear Saddle Clamp Flange',
+  });
+  for (const sy of [-1, 1]) {
+    const by = mm(sy * (r + 9));
+    createCylMm(g, 4.5, 4.5, 22, mats.stainlessSteel, {
+      y: by,
+      z: mm(-(r - 2)),
+      rx: Math.PI / 2,
+      name: 'arm_clamp_bolt',
+      label: 'M8 S.S. Arm Clamp Bolt & Nut',
+    }, 6);
+    createCylMm(g, 7.5, 7.5, 6, mats.stainlessSteel, {
+      y: by,
+      z: mm(-(r + 10)),
+      rx: Math.PI / 2,
+      name: 'arm_clamp_hex_nut',
+      label: 'M8 S.S. Hex Nut',
+    }, 6);
+  }
+  group.add(g);
+}
+
+// Exact H 2300A (Rev A, Dec 2024) Detachable Dome Shape Cap for Ø76.1 (Ø85 cap) & Ø88.9 (Ø100 cap) CHS Traffic Sign Posts
+function addH2300ADomeCapMm(group, postDiaMm, postTopYMm, capMat, mats) {
+  const is89 = postDiaMm >= 85;
+  const outerDia = is89 ? 100 : 85;
+  const outerR = outerDia / 2;
+  const innerR = outerR - 2.5; // 2.5mm thk mild steel per H 2300A
+  const skirtH = 35; // 35mm sleeve over post top
+  const tabDrop = 15; // 40×15mm bolt ears below sleeve
+  const tabHalfW = 20;
+  const boltY = postTopYMm - 25; // 25mm above bottom of tab (35+15-25=25 below postTop)
+  const capLabel = `H 2300A Detachable Dome Cap (Ø${outerDia} mm, 2.5 thk)`;
+  const capMatName = 'Grade S275 Mild Steel (2.5 thk) · HDG + Paint (H 2300A)';
+
+  // 1. Full 180° hemispherical dome sitting at y = postTopYMm
+  const domeGeo = new THREE.SphereGeometry(mm(outerR), 28, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+  addMesh(group, domeGeo, capMat, {
+    y: mm(postTopYMm),
+    name: 'h2300a_dome',
+    label: capLabel,
+    dimsMm: `Ø${outerDia} × R${outerR} hemisphere`,
+    materialName: capMatName,
+  });
+
+  // 2. 35mm cylindrical sleeve skirt sliding over top of CHS post (y = postTop - 35 .. postTop)
+  const skirtGeo = new THREE.CylinderGeometry(mm(outerR), mm(outerR), mm(skirtH), 28, 1, false);
+  addMesh(group, skirtGeo, capMat, {
+    y: mm(postTopYMm - skirtH / 2),
+    name: 'h2300a_skirt',
+    label: capLabel,
+    dimsMm: `Ø${outerDia} × ${skirtH} mm sleeve`,
+    materialName: capMatName,
+  });
+
+  // 3. Two 40mm wide × 15mm deep curved bolt-tab ears on ±Z (y = postTop - 50 .. postTop - 35)
+  const halfAng = Math.asin(Math.min(0.95, tabHalfW / outerR));
+  for (const s of [-1, 1]) {
+    const startA = s === 1 ? -halfAng : Math.PI - halfAng;
+    const earShape = new THREE.Shape();
+    earShape.absarc(0, 0, mm(outerR), startA, startA + halfAng * 2, false);
+    earShape.absarc(0, 0, mm(innerR), startA + halfAng * 2, startA, true);
+    earShape.closePath();
+    const earGeo = new THREE.ExtrudeGeometry(earShape, { depth: mm(tabDrop), bevelEnabled: false, curveSegments: 10 });
+    // Rotate so ring lies in X-Z plane and extrudes downward along Y (postTop - 50 .. postTop - 35)
+    earGeo.rotateX(Math.PI / 2);
+    earGeo.rotateY(Math.PI / 2);
+    addMesh(group, earGeo, capMat, {
+      y: mm(postTopYMm - skirtH),
+      name: 'h2300a_tab_ear',
+      label: '40×15mm Bolt Tab Ear (H 2300A)',
+      dimsMm: '40 × 15 × 2.5 thk mm',
+      materialName: capMatName,
+    });
+  }
+
+  // 4. Transverse M10 Grade A2-70 S.S. bolt + nylon washers + spring washers + nut (Section A-A)
+  const spanLen = outerDia + 18;
+  createCylMm(group, 5, 5, spanLen, mats.stainlessSteel, {
+    y: mm(boltY),
+    rx: Math.PI / 2,
+    name: 'h2300a_m10_bolt',
+    label: 'M10 A2-70 S.S. Through-Bolt (H 2300A)',
+    dimsMm: `Ø10 × ${Math.round(spanLen)} mm`,
+    materialName: 'Stainless Steel Grade A2-70 (BS EN ISO 3506)',
+  }, 10);
+  const nylonMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ec, roughness: 0.75, userData: { materialLabel: 'Nylon Washer (H 2300A)' } });
+  for (const s of [-1, 1]) {
+    createCylMm(group, 10, 10, 2.5, nylonMat, {
+      y: mm(boltY),
+      z: mm(s * (outerR + 1.25)),
+      rx: Math.PI / 2,
+      name: 'h2300a_nylon_washer',
+      label: 'Nylon Washer (H 2300A)',
+    }, 12);
+    createCylMm(group, 9, 9, 2.2, mats.stainlessSteel, {
+      y: mm(boltY),
+      z: mm(s * (outerR + 3.6)),
+      rx: Math.PI / 2,
+      name: 'h2300a_spring_washer',
+      label: 'S.S. Spring Washer (H 2300A)',
+    }, 12);
+    createCylMm(group, 9.2, 9.2, 8, mats.stainlessSteel, {
+      y: mm(boltY),
+      z: mm(s * (outerR + 8.7)),
+      rx: Math.PI / 2,
+      name: s === 1 ? 'h2300a_bolt_head' : 'h2300a_nut',
+      label: s === 1 ? 'M10 S.S. Bolt Head (H 2300A)' : 'M10 S.S. Hex Nut (H 2300A)',
+    }, 6);
+  }
+}
+
 function addRdsFloodlightAssembly(group, poleXs, poleTopY, poleZMm, signTopY, mats) {
   // H 2222 / H 2223: Ø65 G.I. pole extension + Ø42 G.I. 1500mm horizontal bracket arm + IP65 floodlight housing + MCB box
   const extTopY = signTopY + 350;
@@ -771,7 +995,7 @@ export const TRAFFIC_SIGN_MODELS = [
     title: 'Roadside Directional Sign — Double Pole (Types IV & V)',
     category: 'Traffic Signs & Street Name Plates',
     pdfUrl: 'https://www.hyd.gov.hk/en/technical_references/standard_drawings/hyd_standard_drawings/doc/section_2/pdf/h2212a.pdf',
-    description: 'Large twin-pole roadside directional sign (Types IV ≤12 m² and V ≤20 m²) with Ø193.7×12.5 or Ø244.5×16 CHS poles, 6-bolt base plates & 60° gusset plates (Plan K-K), 800mm bolt embedment, 4000mm wide stepped footing, horizontal & vertical panel butt joints (H 2213), and optional H 2222/2223 dual floodlights.',
+    description: 'Large twin-pole roadside directional sign (Types IV ≤12 m² and V ≤20 m²) with Ø193.7×12.5 or Ø244.5×16 CHS poles, 6-bolt base plates & 60° gusset plates (Plan K-K), 800mm bolt embedment, 4000mm wide stepped footing, and horizontal & vertical panel butt joints (H 2213).',
     specs: {
       steel: 'Ø193.7×12.5 CHS (IV) / Ø244.5×16 CHS (V); 180×90×26 Channels; 100×65×7 Angles; 133×102×13 Tees',
       concrete: 'Grade 30/20 Footing (4000×3000 or 4000×3500×800 + 600 pedestals + 75 blinding)',
@@ -792,7 +1016,6 @@ export const TRAFFIC_SIGN_MODELS = [
       { key: 'signW', label: 'Sign Width (W)', type: 'range', min: 2800, max: 4000, step: 100, default: 3600, unit: 'mm' },
       { key: 'signH', label: 'Sign Height (H)', type: 'range', min: 2200, max: 6000, step: 200, default: 3000, unit: 'mm' },
       { key: 'clearH', label: 'Clear Height (TPDM Ref.)', type: 'range', min: 2100, max: 3500, step: 100, default: 2400, unit: 'mm' },
-      { key: 'showFloodlight', label: 'Dual Floodlights (H 2222/2223)', type: 'toggle', default: true },
     ],
     build(params, mats) {
       return buildDirectionalSign(
@@ -800,7 +1023,7 @@ export const TRAFFIC_SIGN_MODELS = [
         Number(params.signW) || 3600,
         Number(params.signH) || 3000,
         Number(params.clearH) || 2400,
-        params.showFloodlight !== false,
+        false,
         mats
       );
     },
@@ -841,22 +1064,20 @@ export const TRAFFIC_SIGN_MODELS = [
         label: 'Ø76.1×5 CHS Support Post',
         materialName: 'Grade S275J2H CHS Tube · Galvanized + Paint Sys I Grey',
       }, 24);
-      createDomeCapMm(group, 52, 41, mats.paintedGrey, {
-        y: mm(totalH),
-        label: 'Detachable Dome Cap (H2300A)',
-      });
+      addH2300ADomeCapMm(group, 76.1, totalH, mats.paintedGrey, mats);
 
       const chanLen = L <= 1400 ? 800 : 1400;
       const plateCenterY = clearH + plateH / 2;
       for (const cyOffset of [-81, 81]) {
-        for (const zSide of [-1, 1]) {
-          createBoxMm(group, chanLen, 24, 16, mats.stainlessSteel, {
-            y: mm(plateCenterY + cyOffset),
-            z: zSide * mm(46),
-            label: 'Aluminium Mounting Channel (H2211D)',
-            materialName: 'Extruded Aluminium Channel + M10 S.S. Bolts',
-          });
-        }
+        // Real Ø76.1 split-clamp collars + M10 S.S. bolts/nuts squeezing both H 2211D channels to the post
+        addPostClampBracketMm(group, 76.1, plateCenterY + cyOffset, mats, {
+          bandHMm: 40,
+          bandThkMm: 4,
+          bothSides: true,
+          channelLenMm: chanLen,
+          channelZOffMm: 47,
+          namePrefix: 'snp_clamp',
+        });
       }
 
       const tex = createStreetNamePlateTexture({
@@ -946,10 +1167,7 @@ export const TRAFFIC_SIGN_MODELS = [
         label: 'Ø76.1×3.6 CHS Traffic Sign Post',
         materialName: 'Medium Series CHS (BS EN 10255) · Galvanized + Paint Sys I',
       }, 24);
-      createDomeCapMm(group, 52, 41, postMat, {
-        y: mm(aboveH),
-        label: 'Detachable Dome Cap (H2300A)',
-      });
+      addH2300ADomeCapMm(group, 76.1, aboveH, postMat, mats);
 
       const tex = createTrafficSignTexture(params.signFace);
       const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.25, metalness: 0.05 });
@@ -964,7 +1182,7 @@ export const TRAFFIC_SIGN_MODELS = [
         const geo = new THREE.ExtrudeGeometry(triShape, { depth: mm(3), bevelEnabled: false });
         addMesh(group, geo, mats.paintedGrey, {
           y: mm(signY),
-          z: mm(42),
+          z: mm(56),
           label: 'Aluminium Sign Plate (Triangle)',
           dimsMm: '600 × 520 × 3 thk mm',
           materialName: '3mm AW-1200 Aluminium Plate',
@@ -972,7 +1190,7 @@ export const TRAFFIC_SIGN_MODELS = [
         const plane = new THREE.PlaneGeometry(mm(600), mm(600));
         addMesh(group, plane, new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.2, roughness: 0.25 }), {
           y: mm(signY),
-          z: mm(46),
+          z: mm(60),
           label: 'Give Way Sign Face',
           dimsMm: '600 mm Triangle',
           materialName: 'BS EN 12899-1 Retro-Reflective Sheeting',
@@ -980,7 +1198,7 @@ export const TRAFFIC_SIGN_MODELS = [
       } else {
         createCylMm(group, 300, 300, 3, mats.paintedGrey, {
           y: mm(signY),
-          z: mm(42),
+          z: mm(57.5),
           rx: Math.PI / 2,
           label: 'Aluminium Sign Backing Plate',
           materialName: '3mm AW-1200 Aluminium Plate',
@@ -988,23 +1206,26 @@ export const TRAFFIC_SIGN_MODELS = [
         const circle = new THREE.CircleGeometry(mm(298), 36);
         addMesh(group, circle, faceMat, {
           y: mm(signY),
-          z: mm(44.5),
+          z: mm(60),
           label: params.signFace === 'no_entry' ? 'No Entry Sign Face' : '50 km/h Speed Limit Face',
           dimsMm: 'Ø600 mm',
           materialName: 'BS EN 12899-1 Retro-Reflective Sheeting',
         });
       }
 
-      createBoxMm(group, 110, 40, 20, mats.galvanizedSteel, {
-        y: mm(signY + 110),
-        z: mm(34),
-        label: 'Upper Sign Fixing Bracket',
-      });
-      createBoxMm(group, 110, 40, 20, mats.galvanizedSteel, {
-        y: mm(signY - 110),
-        z: mm(34),
-        label: 'Lower Sign Fixing Bracket',
-      });
+      // Twin Ø76.1 split-clamp collars + M10 S.S. bolts/nuts + horizontal channels fixing sign plate to post
+      for (const [cy, pfx] of [[signY + 110, 'upper_clamp'], [signY - 110, 'lower_clamp']]) {
+        const chanLen = params.signFace === 'give_way'
+          ? (cy > signY ? 340 : 130) // tapered inverted triangle width: 427mm @ +110, 173mm @ -110
+          : 260;
+        addPostClampBracketMm(group, 76.1, cy, mats, {
+          bandHMm: 40,
+          bandThkMm: 4,
+          channelLenMm: chanLen,
+          channelZOffMm: 48,
+          namePrefix: pfx,
+        });
+      }
 
       createConcreteFootingMm(group, 300, 300, embed, { w: 150, h: 6, d: 150, yOffsetFromBottom: 50 }, mats);
 
@@ -1046,10 +1267,7 @@ export const TRAFFIC_SIGN_MODELS = [
         name: 'chs_76_post',
         label: 'Ø76.1×5 CHS Support Post (BS 18B19 Grey)',
       }, 24);
-      createDomeCapMm(group, 52, 41, mats.paintedGrey, {
-        y: mm(aboveH),
-        label: 'Detachable Dome Cap (H 2300)',
-      });
+      addH2300ADomeCapMm(group, 76.1, aboveH, mats.paintedGrey, mats);
       // 40×40 solid internal steel bar (800mm above ground)
       createBoxMm(group, 40, 800 + footD - 100, 40, mats.darkSteel, {
         y: mm((800 - (footD - 100)) / 2),
@@ -1078,8 +1296,36 @@ export const TRAFFIC_SIGN_MODELS = [
           name: 'ss_clamp_bracket',
           label: '1.5mm S.S. Sign Mounting Bracket',
         }, 18);
+        // Twin pinch ears clamping flush against 3mm blade + twin M8 S.S. bolts/nuts through blade & collar ears
+        for (const ez of [-1, 1]) {
+          createBoxMm(g, 34, 120, 3, mats.stainlessSteel, {
+            x: mm(55),
+            z: mm(ez * 3),
+            name: 'ss_clamp_ear',
+            label: 'S.S. Collar Clamp Ear',
+          });
+        }
+        for (const bOff of [-35, 35]) {
+          createCylMm(g, 4.5, 4.5, 22, mats.stainlessSteel, {
+            x: mm(58),
+            y: mm(bOff),
+            rx: Math.PI / 2,
+            name: 'ss_clamp_bolt',
+            label: 'M8 S.S. Blade Clamp Bolt & Nut',
+          }, 6);
+          for (const bz of [-1, 1]) {
+            createCylMm(g, 7.5, 7.5, 5, mats.stainlessSteel, {
+              x: mm(58),
+              y: mm(bOff),
+              z: mm(bz * 7),
+              rx: Math.PI / 2,
+              name: bz === 1 ? 'ss_clamp_bolt_head' : 'ss_clamp_hex_nut',
+              label: bz === 1 ? 'M8 S.S. Bolt Head' : 'M8 S.S. Hex Nut',
+            }, 6);
+          }
+        }
         addMesh(g, bladeGeo, mats.whiteBand, {
-          x: mm(42),
+          x: mm(46),
           name: 'ped_dir_blade',
           label: '700×120×3 Aluminium Pedestrian Sign Blade',
           dimsMm: '700 × 120 × 3 mm',
@@ -1180,6 +1426,34 @@ export const TRAFFIC_SIGN_MODELS = [
         bg.position.y = mm(by);
         bg.rotation.y = dirs[i % dirs.length];
         createCylMm(bg, 43, 43, 120, mats.paintedBlack, { name: 'module_clamp', label: '2mm S.S. Post Clamp (Black Pantone 426c)' }, 18);
+        // Rear pinch ears + twin M8 S.S. clamping bolts/nuts securing each module clamp to the Ø76.1 post
+        for (const ez of [-1, 1]) {
+          createBoxMm(bg, 26, 120, 4, mats.paintedBlack, {
+            x: mm(-52),
+            z: mm(ez * 6),
+            name: 'module_clamp_ear',
+            label: 'S.S. Clamp Pinch Ear (Black Pantone 426c)',
+          });
+        }
+        for (const bOff of [-34, 34]) {
+          createCylMm(bg, 4.5, 4.5, 28, mats.stainlessSteel, {
+            x: mm(-55),
+            y: mm(bOff),
+            rx: Math.PI / 2,
+            name: 'module_clamp_bolt',
+            label: 'M8 S.S. Module Clamp Bolt & Nut',
+          }, 6);
+          for (const bz of [-1, 1]) {
+            createCylMm(bg, 7.5, 7.5, 5, mats.stainlessSteel, {
+              x: mm(-55),
+              y: mm(bOff),
+              z: mm(bz * 10.5),
+              rx: Math.PI / 2,
+              name: bz === 1 ? 'module_clamp_bolt_head' : 'module_clamp_hex_nut',
+              label: bz === 1 ? 'M8 S.S. Bolt Head' : 'M8 S.S. Hex Nut',
+            }, 6);
+          }
+        }
         addMesh(bg, modGeo, moduleMat, {
           x: mm(38),
           name: 'visitor_dir_module',
@@ -1191,20 +1465,35 @@ export const TRAFFIC_SIGN_MODELS = [
 
       // Optional 1- or 2-sided 300×650mm Directory Map display panel (Pink Pantone 233c casing per H 2304 Note 18)
       if (params.displayMode !== 'none') {
-        const depthMm = params.displayMode === 'double' ? 50 : 32;
+        const isDouble = params.displayMode === 'double';
+        const depthMm = isDouble ? 90 : 32; // double clears Ø76.1 post; single mounts proud via bolted collars
+        const panelZ = isDouble ? 0 : 66;
+        if (!isDouble) {
+          for (const cy of [1325 - 220, 1325 + 220]) {
+            addPostClampBracketMm(group, 76.1, cy, mats, {
+              bandHMm: 38,
+              bandThkMm: 4,
+              channelLenMm: 180,
+              channelZOffMm: 42,
+              collarMat: mats.paintedBlack,
+              namePrefix: 'dir_panel_clamp',
+            });
+          }
+        }
         const panelShape = createRoundedRectShapeMm(300, 650, 15);
         const panelGeo = new THREE.ExtrudeGeometry(panelShape, { depth: mm(depthMm), bevelEnabled: false });
         panelGeo.translate(0, 0, -mm(depthMm / 2));
         addMesh(group, panelGeo, pinkMat, {
           y: mm(1325),
+          z: mm(panelZ),
           name: 'directory_panel_casing',
           label: '300×650mm S.S. Directory Map Casing (Pantone 233c)',
         });
-        const faceSides = params.displayMode === 'double' ? [-1, 1] : [1];
+        const faceSides = isDouble ? [-1, 1] : [1];
         for (const s of faceSides) {
           createBoxMm(group, 270, 590, 4, mats.whiteBand, {
             y: mm(1325),
-            z: mm(s * (depthMm / 2 + 1)),
+            z: mm(panelZ + s * (depthMm / 2 + 1)),
             name: 'directory_map_insert',
             label: 'Clear Acrylic Sheet w/ "DIRECTORY MAP" Insert',
           });
@@ -1254,17 +1543,24 @@ export const TRAFFIC_SIGN_MODELS = [
         name: 'chs_89_post',
         label: 'Ø88.9×5 CHS Multi-Sign Post',
       }, 24);
-      createDomeCapMm(group, 60, 47, postMat, {
-        y: mm(postTop),
-        label: 'Detachable Dome Cap (H 2300)',
-      });
+      addH2300ADomeCapMm(group, 88.9, postTop, postMat, mats);
       createBoxMm(group, 40, 800 + footD - 100, 40, mats.darkSteel, {
         y: mm((800 - (footD - 100)) / 2),
         name: 'solid_internal_bar',
         label: '40×40 Solid Square Internal Bar',
       });
 
-      // Double H 2208 street name plates at y = 2462mm (2300mm clearance)
+      // Double H 2208 street name plates at y = 2462mm (2300mm clearance) + Ø88.9 clamp collars, channels & M10 S.S. bolts
+      for (const cyOffset of [-81, 81]) {
+        addPostClampBracketMm(group, 88.9, 2462 + cyOffset, mats, {
+          bandHMm: 40,
+          bandThkMm: 4,
+          bothSides: true,
+          channelLenMm: 800,
+          channelZOffMm: 54,
+          namePrefix: 'snp_clamp',
+        });
+      }
       const snpTex = createStreetNamePlateTexture({
         enName: "Queen's Road Central",
         zhName: '皇后大道中',
@@ -1308,9 +1604,17 @@ export const TRAFFIC_SIGN_MODELS = [
         const sTex = createTrafficSignTexture(signFaces[i]);
         const sMat = new THREE.MeshStandardMaterial({ map: sTex, roughness: 0.25, metalness: 0.05 });
         const sx = isCant ? 345 : 0;
-        const sz = isCant ? 0 : 58;
+        const sz = isCant ? 0 : 64;
 
         if (isCant) {
+          // Bolted Ø88.9 clamp collar + rear M10 S.S. bolt (earSides: 'back' clears +X RHS arm) (H 2230C)
+          addPostClampBracketMm(group, 88.9, sy, mats, {
+            bandHMm: 56,
+            bandThkMm: 5,
+            earSides: 'back',
+            collarMat: postMat,
+            namePrefix: `cant_arm_clamp_${i}`,
+          });
           // 40×40×3 RHS cantilever arm (500mm long for 600mm Ø sign per H 2230C table)
           createBoxMm(group, 500, 40, 40, postMat, {
             x: mm(250),
@@ -1319,6 +1623,19 @@ export const TRAFFIC_SIGN_MODELS = [
             name: 'cantilever_rhs_arm',
             label: '40×40×3 RHS Cantilever Arm (500mm)',
           });
+          // Sign-to-arm saddle clamp & rear M8 bolts (flush to plate back, clear of front face)
+          addArmSignClampMm(group, sx, sy, -24, 40, mats, { label: 'Sign-to-RHS Saddle Clamp & M8 Bolts' });
+        } else {
+          // Centre-mounted (H 2228E): twin Ø88.9 split-clamp collars + M10 S.S. bolts + horizontal channels
+          for (const cy of [sy + 110, sy - 110]) {
+            addPostClampBracketMm(group, 88.9, cy, mats, {
+              bandHMm: 40,
+              bandThkMm: 4,
+              channelLenMm: 280,
+              channelZOffMm: 54.5,
+              namePrefix: `centre_sign_clamp_${i}`,
+            });
+          }
         }
         createCylMm(group, 300, 300, 3, mats.paintedGrey, {
           x: mm(sx),
@@ -1375,7 +1692,7 @@ export const TRAFFIC_SIGN_MODELS = [
         name: 'chs_89_post',
         label: 'Ø88.9×5 CHS Support Post',
       }, 24);
-      createDomeCapMm(group, 60, 47, mats.paintedGrey, { y: mm(postTop), label: 'Detachable Dome Cap (H 2300)' });
+      addH2300ADomeCapMm(group, 88.9, postTop, mats.paintedGrey, mats);
       createBoxMm(group, 40, 800 + footD - 100, 40, mats.darkSteel, {
         y: mm((800 - (footD - 100)) / 2),
         name: 'solid_internal_bar',
@@ -1404,24 +1721,40 @@ export const TRAFFIC_SIGN_MODELS = [
       const sy1 = postTop - 350;
       const sy2 = postTop - 520;
       if (isOff) {
-        // Upper Ø42.4×4 CHS arm along -X (600mm sign facing +Z)
-        for (const ay of [sy1 + 210, sy1 - 210]) {
-          createCylMm(group, 21.2, 21.2, 640, mats.paintedGrey, {
-            x: mm(-320),
+        // Upper Ø42.4×4 CHS arms along -X (600mm inverted Give Way triangle facing +Z)
+        // Positioned at +170 (w=496mm) and -50 (w=242mm) so arms, saddle clamps & bolts stay inside triangle edges
+        for (const [ay, armLen] of [[sy1 + 170, 580], [sy1 - 50, 440]]) {
+          addPostClampBracketMm(group, 88.9, ay, mats, {
+            bandHMm: 42,
+            bandThkMm: 4,
+            ry: -Math.PI / 2,
+            collarMat: mats.paintedGrey,
+            namePrefix: 'arm1_post_clamp',
+          });
+          createCylMm(group, 21.2, 21.2, armLen, mats.paintedGrey, {
+            x: mm(-armLen / 2),
             y: mm(ay),
             rz: Math.PI / 2,
             name: 'chs_42_arm',
             label: 'Ø42.4×4 CHS Off-Centered Sign Arm',
           }, 18);
           createDomeCapMm(group, 25, 21.2, mats.paintedGrey, {
-            x: mm(-640),
+            x: mm(-armLen),
             y: mm(ay),
             rz: Math.PI / 2,
             label: '50 Dia. Dome Cap',
           });
+          addArmSignClampMm(group, -345, ay, 0, 42.4, mats, { label: 'Ø42.4 Arm Sign Clamp & M8 Bolts' });
         }
-        // Lower Ø42.4×4 CHS arm along +Z (600mm Ø sign facing +X)
+        // Lower Ø42.4×4 CHS arm along +Z (600mm Ø sign facing +X) + Ø88.9 clamp collars & M10 S.S. bolts
         for (const ay of [sy2 + 210, sy2 - 210]) {
+          addPostClampBracketMm(group, 88.9, ay, mats, {
+            bandHMm: 42,
+            bandThkMm: 4,
+            ry: 0,
+            collarMat: mats.paintedGrey,
+            namePrefix: 'arm2_post_clamp',
+          });
           createCylMm(group, 21.2, 21.2, 640, mats.paintedGrey, {
             y: mm(ay),
             z: mm(320),
@@ -1434,6 +1767,28 @@ export const TRAFFIC_SIGN_MODELS = [
             z: mm(640),
             rx: Math.PI / 2,
             label: '50 Dia. Dome Cap',
+          });
+          addArmSignClampMm(group, 0, ay, 345, 42.4, mats, { ry: Math.PI / 2, label: 'Ø42.4 Arm Sign Clamp & M8 Bolts' });
+        }
+      } else {
+        // Centre-mounted (H 2268B): Ø88.9 split-clamp collars + M10 S.S. bolts + channels outside collar for both signs
+        for (const cy of [sy1 + 110, sy1 - 110]) {
+          addPostClampBracketMm(group, 88.9, cy, mats, {
+            bandHMm: 40,
+            bandThkMm: 4,
+            channelLenMm: cy > sy1 ? 340 : 130, // fit inside Give Way inverted triangle (427mm @ +110, 173mm @ -110)
+            channelZOffMm: 56,
+            namePrefix: 'perp1_clamp',
+          });
+        }
+        for (const cy of [sy2 - 620 + 110, sy2 - 620 - 110]) {
+          addPostClampBracketMm(group, 88.9, cy, mats, {
+            bandHMm: 40,
+            bandThkMm: 4,
+            ry: Math.PI / 2,
+            channelLenMm: 280,
+            channelZOffMm: 54.5,
+            namePrefix: 'perp2_clamp',
           });
         }
       }
@@ -1448,7 +1803,7 @@ export const TRAFFIC_SIGN_MODELS = [
       addMesh(group, new THREE.ExtrudeGeometry(triShape, { depth: mm(3), bevelEnabled: false }), mats.paintedGrey, {
         x: s1x,
         y: mm(sy1),
-        z: mm(isOff ? 25 : 48),
+        z: mm(isOff ? 25 : 64),
         name: 'sign_perp_1_back',
         label: '600mm Give Way Sign Plate',
       });
@@ -1463,7 +1818,7 @@ export const TRAFFIC_SIGN_MODELS = [
       addMesh(group, triFace, gwMat, {
         x: s1x,
         y: mm(sy1),
-        z: mm(isOff ? 29 : 52),
+        z: mm(isOff ? 29 : 68),
         name: 'sign_perp_1_face',
         label: 'Give Way Sign Face',
       });
@@ -1471,7 +1826,7 @@ export const TRAFFIC_SIGN_MODELS = [
       // Sign 2 (Ø600 Speed 50 facing +X)
       const s2z = isOff ? mm(345) : 0;
       createCylMm(group, 300, 300, 3, mats.paintedGrey, {
-        x: mm(isOff ? 25 : 48),
+        x: mm(isOff ? 25 : 64),
         y: mm(sy2 - (isOff ? 0 : 620)),
         z: s2z,
         rz: Math.PI / 2,
@@ -1479,7 +1834,7 @@ export const TRAFFIC_SIGN_MODELS = [
         label: 'Ø600×3 Aluminium Sign Plate',
       }, 32);
       addMesh(group, new THREE.CircleGeometry(mm(299), 32), spMat, {
-        x: mm(isOff ? 27.5 : 50.5),
+        x: mm(isOff ? 27.5 : 66.5),
         y: mm(sy2 - (isOff ? 0 : 620)),
         z: s2z,
         ry: Math.PI / 2,
@@ -1546,12 +1901,57 @@ export const TRAFFIC_SIGN_MODELS = [
           label: '40×6 Galvanized Mild Steel Collar',
         }, 28);
         for (const s of [-1, 1]) {
+          // Spacer saddle bridging curved gms_collar (colR+9) flush into mounting flange
+          createBoxMm(group, 54, 40, 8, mats.galvanizedSteel, {
+            y: mm(cy),
+            z: mm(s * (colR + 10)),
+            name: 'flange_spacer',
+            label: '40×6 GMS Flange Spacer',
+          });
           createBoxMm(group, 150, 40, 6, mats.galvanizedSteel, {
             y: mm(cy),
-            z: mm(s * (colR + 14)),
+            z: mm(s * (colR + 16)),
             name: 'mounting_flange',
             label: '40×6 GMS Sign Mounting Flange (M10 S.S. Bolts)',
           });
+          // Twin M10 A2-70 S.S. bolts fastening each mounting flange to the name plate (clear of front face)
+          for (const fx of [-55, 55]) {
+            createCylMm(group, 6.5, 6.5, 11, mats.stainlessSteel, {
+              x: mm(fx),
+              y: mm(cy),
+              z: mm(s * (colR + 15.5)),
+              rx: Math.PI / 2,
+              name: 'flange_m10_bolt',
+              label: 'M10 A2-70 S.S. Bolt & Nut (H 2231)',
+            }, 6);
+          }
+          // Twin side collar pinch ears welded to GMS collar + M10 S.S. tightening bolt & nut
+          for (const ez of [-1, 1]) {
+            createBoxMm(group, 28, 40, 6, mats.galvanizedSteel, {
+              x: mm(s * (colR + 19)),
+              y: mm(cy),
+              z: mm(ez * 7),
+              name: 'collar_pinch_ear',
+              label: '40×6 GMS Collar Pinch Ear (H 2231)',
+            });
+          }
+          createCylMm(group, 5, 5, 34, mats.stainlessSteel, {
+            x: mm(s * (colR + 21)),
+            y: mm(cy),
+            rx: Math.PI / 2,
+            name: 'collar_m10_bolt',
+            label: 'M10 A2-70 S.S. Collar Clamp Bolt (H 2231)',
+          }, 6);
+          for (const bz of [-1, 1]) {
+            createCylMm(group, 9, 9, 7, mats.stainlessSteel, {
+              x: mm(s * (colR + 21)),
+              y: mm(cy),
+              z: mm(bz * 13.5),
+              rx: Math.PI / 2,
+              name: bz === 1 ? 'collar_bolt_head' : 'collar_hex_nut',
+              label: bz === 1 ? 'M10 S.S. Bolt Head' : 'M10 S.S. Hex Nut',
+            }, 6);
+          }
         }
       }
 

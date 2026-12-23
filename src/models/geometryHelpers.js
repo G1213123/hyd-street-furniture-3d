@@ -70,11 +70,12 @@ export function createDomeCapMm(parent, radiusMm, baseRadiusMm, material, opts =
   const theta = Math.asin(sinTheta);
   const geo = new THREE.SphereGeometry(r, 24, 14, 0, Math.PI * 2, 0, theta);
   const yOffset = -r * Math.cos(theta);
+  // Shift in local geometry space so rx/rz rotations (e.g. horizontal sign arms) keep the rim flush
+  geo.translate(0, yOffset, 0);
   const mesh = addMesh(parent, geo, material, {
     label: 'Welded Dome Cap',
     dimsMm: `R${fmtMm(radiusMm)} · Ø${fmtMm(baseRadiusMm * 2)} mm`,
     ...opts,
-    y: (opts.y || 0) + yOffset,
   });
   return mesh;
 }
