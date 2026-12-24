@@ -13,9 +13,10 @@ export class HyDSceneManager {
     this.callbacks = callbacks;
     this.mats = createMaterialLibrary();
 
+    this.theme = 'light';
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0f141c);
-    this.scene.fog = new THREE.Fog(0x0f141c, 18, 45);
+    this.scene.background = new THREE.Color(0xeef2f6);
+    this.scene.fog = new THREE.Fog(0xeef2f6, 18, 45);
 
     const w = container.clientWidth || 800;
     const h = container.clientHeight || 600;
@@ -61,14 +62,15 @@ export class HyDSceneManager {
 
     this._setupLights();
     this._setupEnvironment();
+    this.setTheme(this.theme);
     this._setupResize();
     this._setupPicking();
     this._animate();
   }
 
   _setupLights() {
-    const hemi = new THREE.HemisphereLight(0xeef4ff, 0x2a313c, 0.9);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight(0xf6f9ff, 0x6b7280, 1.05);
+    this.scene.add(this.hemiLight);
 
     const dir = new THREE.DirectionalLight(0xffffff, 1.65);
     dir.position.set(5, 8, 6);
@@ -91,11 +93,11 @@ export class HyDSceneManager {
   }
 
   _setupEnvironment() {
-    this.grid = new THREE.GridHelper(16, 32, 0x3b485c, 0x1e2633);
+    this.grid = new THREE.GridHelper(16, 32, 0x94a3b8, 0xcbd5e1);
     this.grid.position.y = 0.0015;
     this.scene.add(this.grid);
 
-    const shadowMat = new THREE.ShadowMaterial({ opacity: 0.35 });
+    const shadowMat = new THREE.ShadowMaterial({ opacity: 0.22 });
     shadowMat.depthWrite = false;
     this.shadowFloor = new THREE.Mesh(
       new THREE.PlaneGeometry(24, 24),
@@ -430,7 +432,8 @@ export class HyDSceneManager {
     this.applyVisibilityFlags();
     this.setConcreteOpacity(this.concreteOpacityPct);
 
-    this.bboxHelper = new THREE.BoxHelper(this.activeModelGroup, 0x38bdf8);
+    const bboxColor = this.theme === 'dark' ? 0x38bdf8 : 0x0178f7;
+    this.bboxHelper = new THREE.BoxHelper(this.activeModelGroup, bboxColor);
     this.bboxHelper.visible = this.showBBox;
     this.scene.add(this.bboxHelper);
 
@@ -438,6 +441,43 @@ export class HyDSceneManager {
       this.setCameraPreset('iso');
     }
     return built;
+  }
+
+  setTheme(theme) {
+    const isDark = theme === 'dark';
+    this.theme = isDark ? 'dark' : 'light';
+    const bgHex = isDark ? 0x0f141c : 0xeef2f6;
+    this.scene.background.setHex(bgHex);
+    if (this.scene.fog) {
+      this.scene.fog.color.setHex(bgHex);
+    }
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(isDark ? 0xeef4ff : 0xf6f9ff);
+      this.hemiLight.groundColor.setHex(isDark ? 0x2a313c : 0x6b7280);
+      this.hemiLight.intensity = isDark ? 0.9 : 1.05;
+    }
+    if (this.grid) {
+      const wasVisible = this.grid.visible;
+      this.scene.remove(this.grid);
+      this.grid.geometry?.dispose?.();
+      this.grid.material?.dispose?.();
+      this.grid = new THREE.GridHelper(
+        16,
+        32,
+        isDark ? 0x3b485c : 0x94a3b8,
+        isDark ? 0x1e2633 : 0xcbd5e1
+      );
+      this.grid.position.y = 0.0015;
+      this.grid.visible = wasVisible;
+      this.scene.add(this.grid);
+    }
+    if (this.shadowFloor?.material) {
+      this.shadowFloor.material.opacity = isDark ? 0.35 : 0.22;
+    }
+    if (this.bboxHelper?.material) {
+      this.bboxHelper.material.color.setHex(isDark ? 0x38bdf8 : 0x0178f7);
+    }
+    this.scene.environmentIntensity = isDark ? 0.65 : 0.78;
   }
 
   applyVisibilityFlags() {
